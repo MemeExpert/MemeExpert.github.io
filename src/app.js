@@ -191,7 +191,7 @@ $('picture').onclick = () => {
 };
 function download(blob, ending) {
   const url = URL.createObjectURL(blob);
-  Object.assign(document.createElement('a'), { href: url, download: `${scene.settings.id}-strokes.${ending}` }).click();
+  Object.assign(document.createElement('a'), { href: url, download: `${scene.settings.id}-hatchii.${ending}` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 $('cancel').onclick = () => recording?.abort();

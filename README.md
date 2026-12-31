@@ -1,6 +1,6 @@
-# Stroke scenes
+# Hatchii
 
-Open a photo and see it redrawn as thousands of small moving strokes: water flows, grass sways, leaves rustle and clouds drift. It runs in the browser in plain WebGL 2, and photos never leave your device.
+Open a photo and see it redrawn as thousands of small moving hatches: water flows, grass sways, leaves rustle and clouds drift. It runs in the browser in plain WebGL 2, and photos never leave your device.
 
 Try it at https://memeexpert.github.io.
 
@@ -12,15 +12,15 @@ Everything has a button or slider. These are shortcuts.
 
 | Key | |
 | --- | --- |
-| X, C | Wider, taller strokes (with Shift: narrower, shorter) |
+| X, C | Wider, taller hatches (with Shift: narrower, shorter) |
 | W | Wind |
-| B | With or without strokes |
+| B | With or without hatches |
 | E | Edit flow (Esc when done) |
 | Ctrl+Z, Ctrl+Y | Undo and redo, while editing |
 | M | Show what everything is taken for |
 | H | Hide the controls |
 
-`?cell=6x8` in the address sets the stroke size to start at, and `?photo=ocean` the example.
+`?cell=6x8` in the address sets the hatch size to start at, and `?photo=ocean` the example.
 
 ## Scenes and materials
 
@@ -32,7 +32,7 @@ Arrows show which way the water runs, guessed from its banks and streaks. To cor
 
 ## Files
 
-- `src/strokes.js`: the stroke layer. Everything about the look is here.
+- `src/strokes.js`: draws the hatches. Everything about the look is here.
 - `src/gl.js`: a small WebGL helper.
 - `src/glsl.js`: shader code the scenes share, including the wind.
 - `src/materials.js`: every material and how it moves. Add new ones here.
@@ -44,12 +44,12 @@ Arrows show which way the water runs, guessed from its banks and streaks. To cor
 - `src/app.js`, `src/scenes.js`: the page and its controls, and loading photos.
 - `src/falling.js`: finding rain and snow in a photo, and letting it fall.
 - `src/video.js`, `src/mp4.js`: saving a looping video.
-- `src/backdrop.js`: a moving photo, ready for the strokes.
+- `src/backdrop.js`: a moving photo, ready for the hatches.
 - `src/blades.js`: finds the separate blades in a close-up of grass.
 - `publish.mjs`: copies the committed site into its GitHub Pages repo, stamped with a version.
 - `src/direction.js`: finds which way a photo's texture runs.
 
-To draw another scene through the strokes, write a shader that ends with `writeScene(linearColour, angle, weight)`, draw it into `painter.sceneTarget(width, height)`, and pass that to `StrokeLayer.render`. A weight of 0 means no direction, and those cells use dots.
+To draw another scene in hatches, write a shader that ends with `writeScene(linearColour, angle, weight)`, draw it into `painter.sceneTarget(width, height)`, and pass that to `StrokeLayer.render`. A weight of 0 means no direction, and those cells use dots.
 
 ## Licence
 
