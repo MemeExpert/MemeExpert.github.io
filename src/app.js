@@ -136,9 +136,7 @@ function showState() {
   for (const b of steppers) { const v = cell[b.dataset.side === 'wide' ? 0 : 1] + Number(b.dataset.by); b.disabled = v < LEAST || v > MOST; }
   $('fit').setAttribute('aria-pressed', whole); $('fill').setAttribute('aria-pressed', !whole);
   for (const b of $('length').children) b.setAttribute('aria-pressed', Number(b.dataset.value) === seconds);
-  // a browser without its own encoder films the canvas, which cannot blend a short video's ends
-  const loops = seconds === LOOP || 'VideoEncoder' in window;
-  if (view) $('weight').textContent = `About ${Math.max(1, Math.round(videoSize(canvas, seconds)))} MB.${loops ? ' It repeats without a jump.' : ''}`;
+  if (view) $('weight').textContent = `About ${Math.max(1, Math.round(videoSize(canvas, seconds)))} MB.`;
   $('compare').setAttribute('aria-pressed', !strokes);
   for (const b of $('examples').children) b.setAttribute('aria-pressed', b.dataset.id === scene?.settings.id);
 }

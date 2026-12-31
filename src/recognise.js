@@ -4,6 +4,7 @@ import { soften } from './direction.js';
 import { emptyMap } from './map.js';
 import { isFalling, withoutFalling } from './falling.js';
 import { refine } from './refine.js';
+import { findFalls } from './whitewater.js';
 import { material } from './materials.js';
 import { guessFlow } from './flow.js';
 import { guessMap, facts, groups, tidy, isOpen } from './guess.js';
@@ -69,7 +70,8 @@ function mapFromLabels(img, labels) {
 
   // The model has no word for a waterfall and calls it part of the mountain. Take
   // one to be there where colour finds water on a rock face and its streaks run
-  // straight down, which those of snow and pale rock do not.
+  // straight down, which those of snow and pale rock do not. White ones, which
+  // colour misses, are found by their look further on.
   for (const s of groups(w, h, (i) => colours[i] === stream && kind[i] === 0)) {
     if (s.list.length < n * 0.004) continue;
     let rock = 0, c = 0, d = 0, all = 0;
@@ -83,6 +85,8 @@ function mapFromLabels(img, labels) {
     // c is near -all when every streak is upright
     if (rock > s.list.length * 0.55 && -c > all * 0.3 && Math.abs(d) < -c) for (const i of s.list) kind[i] = stream;
   }
+
+  const falls = findFalls(seen.px, seen.light, w, h, at);
 
   // A stream is finer than the model can see, with rocks in it and side channels
   // round them. Colour is good at that once we know there is water, and what
@@ -98,6 +102,9 @@ function mapFromLabels(img, labels) {
       else if (by[i] === stream && near[i] > 0.02) kind[i] = stream;
     }
   }
+
+  // after the colour of the streams is settled, which white water would upset
+  if (falls) for (let i = 0; i < n; i++) if (falls[i]) kind[i] = stream;
 
   // a lake is labelled water like a river, but fills the width under a level edge
   for (const s of groups(w, h, (i) => kind[i] === stream)) if (s.list.length > n * 0.05 && isOpen(s.list, w, h)) for (const i of s.list) kind[i] = sea;

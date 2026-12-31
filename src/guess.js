@@ -37,7 +37,7 @@ export function facts(img, w, h) {
   const [R, G, B] = [0, 1, 2].map((c) => soften(Float32Array.from({ length: n }, (_, i) => px[i * 4 + c] / 255), w, h, 2, 2));
   const light = Float32Array.from({ length: n }, (_, i) => (0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2]) / 255);
   const smooth = soften(light, w, h, 3, 1), rough = soften(light.map((v, i) => Math.abs(v - smooth[i])), w, h, 4, 2);
-  return { R, G, B, light, smooth, rough, cool: (i) => B[i] - R[i] };
+  return { px, R, G, B, light, smooth, rough, cool: (i) => B[i] - R[i] };
 }
 
 // Does this patch fill the picture's width under a level top edge, as a lake or
