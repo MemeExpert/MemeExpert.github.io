@@ -12,6 +12,7 @@ import { listScenes, openScene, bestExposure } from './scenes.js';
 import { mapToCanvas } from './map.js';
 import { makeEditor } from './paint.js';
 import { recordLoop } from './video.js';
+import { loadModel } from './recognise.js';
 
 const LOOP = 12;   // seconds
 const query = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
@@ -64,7 +65,7 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeou
 let asked = 0;
 async function open(settings) {
   const mine = ++asked;
-  say(`Opening ${settings.name}`, true);
+  say(settings.url ? 'Working out what is in your photo' : `Opening ${settings.name}`, true);
   await nextFrame();   // let the message show before the heavy work
   try {
     const next = await openScene(settings);
@@ -75,7 +76,7 @@ async function open(settings) {
     editor.forget();
     build();
     showState();
-    say(settings.url ? 'Is the wrong thing moving? Fix it with Edit flow.' : '');
+    say(!settings.url ? '' : scene.by === 'colour' ? 'Sorted by colour only, so expect mistakes. Fix them with Edit flow.' : 'Is the wrong thing moving? Fix it with Edit flow.');
   } catch (e) { console.error(e); if (mine === asked) say(e.message); }
 }
 
@@ -152,6 +153,9 @@ function edit() {
   }
 }
 
+// fetch the recogniser while they pick a photo, and not for those who only look
+const early = () => loadModel().catch(() => {});
+$('file').onclick = early;
 $('file').onchange = (e) => { openFile(e.target.files[0]); e.target.value = ''; };
 for (const b of steppers) b.onclick = () => { const by = Number(b.dataset.by); resizeStrokes(b.dataset.side === 'wide' ? [cell[0] + by, cell[1]] : [cell[0], cell[1] + by]); };
 $('light').oninput = (e) => { exposure = Number(e.target.value) / 100; showState(); };
@@ -212,7 +216,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('paste', (e) => openFile([...e.clipboardData.files][0]));
 let over = 0;
-addEventListener('dragenter', (e) => { e.preventDefault(); over++; $('drop').hidden = false; });
+addEventListener('dragenter', (e) => { e.preventDefault(); over++; $('drop').hidden = false; early(); });
 addEventListener('dragleave', () => { if (--over <= 0) { over = 0; $('drop').hidden = true; } });
 addEventListener('dragover', (e) => e.preventDefault());
 addEventListener('drop', (e) => { e.preventDefault(); over = 0; $('drop').hidden = true; openFile(e.dataTransfer.files[0]); });

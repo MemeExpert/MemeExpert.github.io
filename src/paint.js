@@ -6,7 +6,7 @@
 import { MATERIALS, material } from './materials.js';
 import { copyMap, has } from './map.js';
 import { bendFlow, guessFlow, settleFlow } from './flow.js';
-import { guessMap } from './guess.js';
+import { detectMap } from './recognise.js';
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const TINTS = MATERIALS.map((m) => rgb(m.tint));
@@ -47,7 +47,13 @@ export function makeEditor(page) {
   row.append(
     aim,
     tool('Auto direction', () => { keep(); guessFlow(page.scene().map, page.scene().img); done(); }),
-    tool('Auto detect', () => { keep(); Object.assign(page.scene().map, guessMap(page.scene().img)); done(); }),
+    tool('Auto detect', async () => {
+      const scene = page.scene();
+      note.textContent = 'Working it out';
+      const { map } = await detectMap(scene.img);
+      if (page.scene() !== scene) return;   // another photo was opened meanwhile
+      keep(); Object.assign(scene.map, map); done();
+    }),
     tool('Clear all', () => { keep(); const { map } = page.scene(); map.kind.fill(0); map.fx.fill(0); map.fy.fill(0); done(); }),
     undoButton, redoButton,
     ...(page.save ? [Object.assign(tool('Save to project', async () => { note.textContent = 'Saving'; try { note.textContent = await page.save(); } catch (e) { note.textContent = e.message; } }), { className: 'wide' })] : []),

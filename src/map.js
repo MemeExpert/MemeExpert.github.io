@@ -6,11 +6,12 @@
 import { soften } from './direction.js';
 import { MATERIALS, material } from './materials.js';
 
-export const MAP_WIDTH = 800;
+const MAP_WIDTH = 800, MAP_AREA = 480000;
 const STEP = 20;
 
 export function emptyMap(img) {
-  const w = MAP_WIDTH, h = Math.round((MAP_WIDTH * img.height) / img.width);
+  // tall photos get a narrower map, so that all take about as long to study
+  const w = Math.round(Math.min(MAP_WIDTH, Math.sqrt((MAP_AREA * img.width) / img.height))), h = Math.max(1, Math.round((w * img.height) / img.width));
   return { w, h, kind: new Uint8Array(w * h), fx: new Int8Array(w * h), fy: new Int8Array(w * h) };
 }
 export const copyMap = (m) => ({ w: m.w, h: m.h, kind: m.kind.slice(), fx: m.fx.slice(), fy: m.fy.slice() });

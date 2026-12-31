@@ -1,6 +1,6 @@
 # Stroke scenes
 
-Open a photo and see it redrawn as thousands of small moving strokes: water flows, grass sways, leaves rustle and clouds drift. It runs in the browser in plain WebGL 2, with no libraries, and photos never leave your device.
+Open a photo and see it redrawn as thousands of small moving strokes: water flows, grass sways, leaves rustle and clouds drift. It runs in the browser in plain WebGL 2, and photos never leave your device.
 
 Try it at https://memeexpert.github.io.
 
@@ -26,7 +26,7 @@ Everything has a button or slider. These are shortcuts.
 
 A scene is a photo plus a material map that says what each part is made of: flowing water, open water, tall grass, blades of grass, leaves, sky, or still. Each material's motion is written once, in `src/materials.js`, and works in every scene.
 
-A photo you open gets a first guess at its map. Press Edit flow to correct it with the brush. Shift+click fills a patch. When run with `npm start`, the editor also has a Save button, which adds the photo and its map to the examples in `photos/`.
+When you open a photo, a small image-recognition model works out what is in it, in your browser. It is a 7 MB download, fetched the first time you pick a photo. If it can't be had, colour rules stand in. Press Edit flow to correct it with the brush. Shift+click fills a patch. When run with `npm start`, the editor also has a Save button, which adds the photo and its map to the examples in `photos/`.
 
 Arrows show which way the water runs, guessed from its banks and streaks. To correct it, press Set direction and drag along the water: nearby water turns that way and blends into the rest. Shift+drag turns all of it.
 
@@ -37,7 +37,9 @@ Arrows show which way the water runs, guessed from its banks and streaks. To cor
 - `src/glsl.js`: shader code the scenes share, including the wind.
 - `src/materials.js`: every material and how it moves. Add new ones here.
 - `src/motion.js`: the shader built from the materials.
-- `src/map.js`, `src/guess.js`, `src/paint.js`: the material map, the first guess at it, and the editor.
+- `src/recognise.js`, `recogniser/`: tells sky, trees, grass and water apart with an image-recognition model.
+- `src/guess.js`: does the same from colour alone, as a stand-in and for fine detail.
+- `src/map.js`, `src/paint.js`: the material map and its editor.
 - `src/flow.js`: which way flowing water runs.
 - `src/app.js`, `src/scenes.js`: the page and its controls, and loading photos.
 - `src/video.js`, `src/mp4.js`: saving a loop as a video.
@@ -51,5 +53,7 @@ To draw another scene through the strokes, write a shader that ends with `writeS
 ## Licence
 
 MIT: use it, change it and sell what you make with it, but keep the copyright notice in `LICENSE` with any copy of the code. If you use it in a game or a video, a credit to [MemeExpert](https://github.com/MemeExpert) would be appreciated.
+
+The `recogniser` folder is by Google, under the Apache License 2.0; see its README.
 
 The photos are not mine. They are CC0, free for any use; see `photos/CREDITS.md`.

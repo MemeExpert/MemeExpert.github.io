@@ -1,1 +1,5 @@
 * text=auto eol=lf
+*.wasm binary
+*.tflite binary
+recogniser/*.js -text
+recogniser/LICENSE -text

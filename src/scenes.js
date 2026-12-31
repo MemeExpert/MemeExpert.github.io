@@ -6,8 +6,8 @@
 //   contrast, saturation   1 = as in the photo
 //   short       a shorter name for its button
 //   wind        where the wind blows to, in degrees (0 = right, 90 = up)
-import { emptyMap, mapFromImage } from './map.js';
-import { guessMap } from './guess.js';
+import { mapFromImage } from './map.js';
+import { detectMap } from './recognise.js';
 
 export async function listScenes() {
   const r = await fetch('photos/scenes.json', { cache: 'no-cache' });
@@ -35,7 +35,7 @@ export function bestExposure(img) {
   return Math.min(1.3, Math.max(0.55, 0.45 / Math.max(0.05, light[Math.floor(light.length * 0.92)])));
 }
 
-// Loads the photo and its map. A scene without a map gets a first guess.
+// Loads the photo and its map. A scene without a map has its materials recognised.
 export async function openScene(settings) {
   const img = await openImage(settings.url || `photos/${settings.file || settings.id + '.jpg'}`, settings.name);
   let map = null;
@@ -47,6 +47,6 @@ export async function openScene(settings) {
       URL.revokeObjectURL(url);
     }
   }
-  const guessed = !map;
-  return { settings, img, map: map || guessMap(img) || emptyMap(img), guessed };
+  if (map) return { settings, img, map, by: 'hand' };
+  return { settings, img, ...await detectMap(img) };
 }

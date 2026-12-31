@@ -7,6 +7,7 @@ import { extname, resolve, sep } from 'node:path';
 const root = import.meta.dirname, port = Number(process.env.PORT) || 5188;
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json',
+  '.wasm': 'application/wasm', '.tflite': 'application/octet-stream',
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
 };
 
