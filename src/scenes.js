@@ -8,6 +8,7 @@
 //   wind        where the wind blows to, in degrees (0 = right, 90 = up)
 import { mapFromImage } from './map.js';
 import { detectMap } from './recognise.js';
+import { refine } from './refine.js';
 
 export async function listScenes() {
   const r = await fetch('photos/scenes.json', { cache: 'no-cache' });
@@ -47,6 +48,6 @@ export async function openScene(settings) {
       URL.revokeObjectURL(url);
     }
   }
-  if (map) return { settings, img, map, by: 'hand' };
+  if (map) return { settings, img, map: refine(map, img), by: 'hand' };
   return { settings, img, ...await detectMap(img) };
 }

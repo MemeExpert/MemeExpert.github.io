@@ -40,6 +40,7 @@ Arrows show which way the water runs, guessed from its banks and streaks. To cor
 - `src/recognise.js`, `recogniser/`: tells sky, trees, grass and water apart with an image-recognition model.
 - `src/guess.js`: does the same from colour alone, as a stand-in and for fine detail.
 - `src/map.js`, `src/paint.js`: the material map and its editor.
+- `src/refine.js`: corrects a map from the photo: foliage round waterfalls stays put, and treetops stay out of the sky.
 - `src/flow.js`: which way flowing water runs.
 - `src/app.js`, `src/scenes.js`: the page and its controls, and loading photos.
 - `src/falling.js`: finding rain and snow in a photo, and letting it fall.
