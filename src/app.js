@@ -179,7 +179,7 @@ $('saving').onclick = () => {
 // the i shows its note on hover; a click or tap keeps it open until the next one
 const explain = (on) => $('why').setAttribute('aria-expanded', on);
 $('why').onclick = () => explain($('why').getAttribute('aria-expanded') !== 'true');
-addEventListener('pointerdown', (e) => { if (e.target !== $('why')) explain(false); });
+addEventListener('pointerdown', (e) => { if (!$('why').contains(e.target)) explain(false); });
 $('hide').onclick = () => { hideControls(true); $('show').focus(); };
 $('show').onclick = () => { hideControls(false); $('hide').focus(); };
 $('picture').onclick = () => {
