@@ -111,6 +111,49 @@ export const MATERIALS = [
       run = vec2(cos(a), sin(a));
       light *= 1.0 + 0.16 * moved.z * blade.r;   // tips catch the light as they turn
     }` },
+
+  // These two are found by refine.js, not painted, so the editor does not offer them, and drawn
+  // apart from the rest (see motion.js).
+  { id: 'veiled', name: 'Leaves by a waterfall', tint: '#3fb5a0', apart: true, move: /* glsl */`
+    // they stir a little, and the nearer the water, the more it runs over them
+    vec2 grid = at / (11.0 * unit) + 0.9 * vec2(noise(at / (23.0 * unit)), noise(at / (23.0 * unit) + 40.0));
+    float mine = hash(floor(grid)), lean = hash(floor(grid) + 71.0) * 6.2832;
+    float rock = sin(TAU * ((3.0 + floor(mine * 3.0)) * uT + mine * 9.0)) * (0.3 + 0.6 * air.y) * uGust;
+    light = photo(from(uv, vec2(cos(lean), sin(lean)) * rock * 2.4 * unit * edge)) * (1.0 + 0.12 * rock);
+
+    float veil = 0.0;
+    for (int i = -3; i <= 3; i++) if (int(what(uv + vec2(float(i) * 9.0 * unit / uRes.x, 0.0)).x * 255.0 + 0.5) == 1) veil += 0.3;
+    veil = min(veil, 1.0);
+    vec2 d = current(uv);
+    float cycle = 8.0 * uT + 0.6 * noise(uv * 7.0), a = fract(cycle), b = fract(cycle + 0.5);
+    float foam = mix(streaks(at - d * (a - 0.5) * 105.0 * unit, d, unit, mod(floor(cycle), 8.0)), streaks(at - d * (b - 0.5) * 105.0 * unit, d, unit, 20.0 + mod(floor(cycle + 0.5), 8.0)), abs(a * 2.0 - 1.0)) * veil;
+    // seen through water and spray: duller, darker and a little blue
+    float grey = dot(light, vec3(0.2126, 0.7152, 0.0722));
+    light = mix(light, grey * vec3(0.62, 0.98, 1.25), 0.4 + 0.35 * veil) * (0.68 - 0.13 * veil) * (1.0 + 0.4 * foam);
+    light += vec3(0.05, 0.10, 0.15) * max(foam, 0.0);
+    run = mix(vec2(cos(lean), sin(lean)) * (mine < 0.45 ? 1.0 : 0.0), vec2(d.x * d.x - d.y * d.y, 2.0 * d.x * d.y), veil);
+    turn = 0.35 * rock * (1.0 - veil) * edge;` },
+
+  { id: 'covered', name: 'Leaves in a waterfall', tint: '#2f9bff', apart: true, move: /* glsl */`
+    // the water to either side, falling as it does there, runs over them and
+    // leaves only a hint of what is behind
+    vec2 d = current(uv);
+    float cycle = 8.0 * uT + 0.6 * noise(uv * 7.0), a = fract(cycle), b = fract(cycle + 0.5), blend = abs(a * 2.0 - 1.0), sum = 0.0;
+    vec2 sa = d * (a - 0.5) * 105.0 * unit, sb = d * (b - 0.5) * 105.0 * unit;
+    vec3 water = vec3(0.0);
+    for (int i = -6; i <= 6; i++) {
+      vec2 u = uv + vec2(float(i) * 8.0 * unit / uRes.x, 0.0);
+      if (int(what(u).x * 255.0 + 0.5) != 1) continue;
+      float w = 1.0 / (1.0 + float(i * i));
+      water += w * mix(photo(from(u, sa)), photo(from(u, sb)), blend);
+      sum += w;
+    }
+    vec3 behind = photo(uv);
+    float foam = mix(streaks(at - sa, d, unit, mod(floor(cycle), 8.0)), streaks(at - sb, d, unit, 20.0 + mod(floor(cycle + 0.5), 8.0)), blend);
+    light = sum > 0.0 ? mix(behind, water / sum, 0.88) : dot(behind, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.7, 1.0, 1.25);
+    light *= 1.0 + 0.42 * foam;
+    run = vec2(d.x * d.x - d.y * d.y, 2.0 * d.x * d.y);
+    turn = 0.12 * foam;` },
 ];
 
 export const STILL = 0;

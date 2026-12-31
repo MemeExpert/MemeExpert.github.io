@@ -41,7 +41,7 @@ Arrows show which way the water runs, guessed from its banks and streaks. To cor
 - `src/guess.js`: does the same from colour alone, as a stand-in and for fine detail.
 - `src/map.js`, `src/paint.js`: the material map and its editor.
 - `src/whitewater.js`: finds waterfalls by their look, which the model has no word for.
-- `src/refine.js`: corrects a map from the photo: foliage round waterfalls stays put, and treetops stay out of the sky.
+- `src/refine.js`: corrects a map from the photo: water runs over leaves in a waterfall, leaves beside it stir softly, and treetops stay out of the sky.
 - `src/flow.js`: which way flowing water runs.
 - `src/app.js`, `src/scenes.js`: the page and its controls, and loading photos.
 - `src/falling.js`: finding rain and snow in a photo, and letting it fall.

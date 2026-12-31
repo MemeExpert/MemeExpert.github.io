@@ -2,7 +2,9 @@
 import { OUTPUT, NOISE, WIND } from './glsl.js';
 import { MATERIALS } from './materials.js';
 
-const MOTION = /* glsl */`
+// apart: only the materials marked so, drawn over the rest. They are few and
+// seldom there, and one shader with everything in it runs much slower.
+const motion = (apart) => /* glsl */`
   ${OUTPUT} ${NOISE} ${WIND}
   uniform sampler2D tPhoto, tRuns, tMap, tCurrent, tBlades;
   uniform vec2 uRes, uMapAt, uMapSize, uWind;
@@ -58,15 +60,16 @@ const MOTION = /* glsl */`
   void main() {
     vec2 uv = gl_FragCoord.xy / uRes, at = gl_FragCoord.xy, here = what(uv);
     int kind = int(here.x * 255.0 + 0.5);
+    ${apart ? `if (!(${MATERIALS.map((m, i) => (m.apart ? `kind == ${i}` : '')).filter(Boolean).join(' || ')})) discard;` : ''}
     float edge = here.y, unit = uRes.y / 760.0, turn = 0.0;
     vec3 light = photo(uv);
     vec2 run = vec2(0.0);   // still parts are dots: strokes that curve together look like flowing
     if (kind > 0) {
       vec2 p = uv * vec2(uRes.x / uRes.y, 1.0), q = vec2(dot(p, uWind), dot(p, vec2(-uWind.y, uWind.x)));
       vec2 air = wind(q, uT) * uGust;
-      ${MATERIALS.map((m, i) => (m.move ? `if (kind == ${i}) {${m.move}\n      }` : '')).filter(Boolean).join(' else ')}
+      ${MATERIALS.map((m, i) => (m.move && Boolean(m.apart) === apart ? `if (kind == ${i}) {${m.move}\n      }` : '')).filter(Boolean).join(' else ')}
     }
     writeScene(light * uExposure, 0.5 * atan(run.y, run.x + 1e-6) + turn, smoothstep(0.03, 0.25, length(run)));
   }`;
 
-export const motionProgram = (painter) => painter.program(MOTION);
+export const motionProgram = (painter, apart = false) => painter.program(motion(apart));

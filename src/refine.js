@@ -33,10 +33,11 @@ function falling({ w, h, kind, fx, fy }, light) {
 
 // Leaves hang in front of a waterfall and show through it. Only what has the
 // colour of the water should fall, and leaves beside it should not vie with it,
-// so both are kept still.
+// so the first become 'covered', which the water runs over, and the others 'veiled',
+// which stir softly.
 function calmFoliage(map, px, light) {
-  const { w, h, kind, fx, fy } = map, stream = material('stream'), leaves = material('leaves'), n = w * h;
-  const fall = falling(map, light), still = new Uint8Array(n);
+  const { w, h, kind, fx, fy } = map, stream = material('stream'), leaves = material('leaves'), veiled = material('veiled'), covered = material('covered'), n = w * h;
+  const fall = falling(map, light), veil = new Uint8Array(n);
   if (!fall) return;
   const more = (c) => { const a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = (px[i * 4 + 1] - px[i * 4 + c]) / 255; return soften(a, w, h, 2, 1); };
   const overRed = more(0), overBlue = more(2);
@@ -51,7 +52,7 @@ function calmFoliage(map, px, light) {
       // and a little round it, or its green rim would still be carried down
       for (const i of s.list) for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
         const X = (i % w) + x, Y = ((i / w) | 0) + y, j = Y * w + X;
-        if (X >= 0 && X < w && Y >= 0 && Y < h && kind[j] === stream) still[j] = 1;
+        if (X >= 0 && X < w && Y >= 0 && Y < h && kind[j] === stream) veil[j] = 1;
       }
     }
   }
@@ -62,10 +63,10 @@ function calmFoliage(map, px, light) {
     for (let k = 0; k < w; k++) {
       const i = y * w + (step > 0 ? k : w - 1 - k);
       if (fall[i]) near = reach; else if (near >= 0) near--;
-      if (near >= 0 && kind[i] === leaves) still[i] = 1;
+      if (near >= 0 && kind[i] === leaves) veil[i] = 2;
     }
   }
-  for (let i = 0; i < n; i++) if (still[i]) { kind[i] = 0; fx[i] = fy[i] = 0; }
+  for (let i = 0; i < n; i++) if (veil[i]) { kind[i] = veil[i] === 1 ? covered : veiled; fx[i] = fy[i] = 0; }
 }
 
 // A treetop or a mast that sticks up into the sky and was taken for cloud. It is
