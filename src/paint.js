@@ -11,7 +11,7 @@ import { guessMap } from './guess.js';
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const TINTS = MATERIALS.map((m) => rgb(m.tint));
 
-// page: { canvas, scene() -> { img, map, settings }, view() -> { backdrop }, changed(), save() }
+// page: { canvas, scene() -> { img, map, settings }, view() -> { backdrop }, closed(), save() or null }
 export function makeEditor(page) {
   let open = false, showing = false, chosen = material('stream'), size = 26, undo = [], aiming = false, aim = null;
   const tint = document.createElement('canvas'), g = tint.getContext('2d');
@@ -22,6 +22,7 @@ export function makeEditor(page) {
   panel.id = 'paint'; panel.hidden = true;
   const swatches = MATERIALS.map((m, i) => {
     const b = document.createElement('button');
+    b.className = 'swatch';
     b.append(Object.assign(document.createElement('i'), { style: `background:${m.tint}` }), m.name);
     b.onclick = () => { chosen = i; mark(); };
     panel.append(b);
@@ -35,19 +36,22 @@ export function makeEditor(page) {
   const note = Object.assign(document.createElement('p'), { textContent: '' });
   const tool = (text, run) => { const b = document.createElement('button'); b.textContent = text; b.onclick = run; return b; };
   aim = tool('Bend flow', () => { aiming = !aiming; aim.setAttribute('aria-pressed', aiming); });
+  aim.className = 'aim';
   const row = document.createElement('div');
+  row.className = 'pair';
   row.append(
     tool('Undo', () => { const was = undo.pop(); if (was) { Object.assign(page.scene().map, was); done(); } }),
     tool('Guess flow', () => { keep(); guessFlow(page.scene().map, page.scene().img); done(); }),
     tool('Guess all', () => { keep(); Object.assign(page.scene().map, guessMap(page.scene().img)); done(); }),
-    tool('Save', async () => { note.textContent = 'Saving'; try { note.textContent = await page.save(); } catch (e) { note.textContent = e.message; } }),
+    ...(page.save ? [tool('Save', async () => { note.textContent = 'Saving'; try { note.textContent = await page.save(); } catch (e) { note.textContent = e.message; } })] : []),
+    tool('Done', () => { api.toggle(); }),
   );
-  panel.append(label, aim, row, Object.assign(document.createElement('p'), { textContent: 'Drag to paint. Shift+click fills a patch. With Bend flow on, drag along the water to turn it that way. Shift+drag turns all of it.' }), note);
+  panel.append(label, aim, row, Object.assign(document.createElement('p'), { textContent: 'Pick what something is made of, then paint over it. To turn water, press Bend flow and drag along it. Shift+click fills a patch.' }), note);
   document.body.append(panel);
   mark();
 
   const keep = () => { undo.push(copyMap(page.scene().map)); if (undo.length > 20) undo.shift(); };
-  const done = () => { settleFlow(page.scene().map); page.view().backdrop.refreshMap(); draw(); note.textContent = ''; page.changed(); };
+  const done = () => { settleFlow(page.scene().map); page.view().backdrop.refreshMap(); draw(); note.textContent = ''; };
 
   function draw() {
     tint.hidden = !showing;
@@ -55,6 +59,7 @@ export function makeEditor(page) {
     if (!showing || !view) return;
     const { map, img } = page.scene(), { crop, w, h } = view.backdrop;
     tint.width = w; tint.height = h;
+    for (const k of ['width', 'height', 'left', 'top']) tint.style[k] = page.canvas.style[k];
     const small = document.createElement('canvas');
     small.width = map.w; small.height = map.h;
     const sg = small.getContext('2d'), d = sg.createImageData(map.w, map.h);
@@ -156,11 +161,12 @@ export function makeEditor(page) {
   tint.addEventListener('pointerup', end);
   tint.addEventListener('pointercancel', end);
 
-  return {
+  const api = {
     draw,
     toggleMap() { showing = !showing || open; draw(); },
-    toggle() { open = !open; showing = open; panel.hidden = !open; tint.style.cursor = open ? 'crosshair' : ''; tint.style.pointerEvents = open ? 'auto' : 'none'; draw(); return open; },
+    toggle() { open = !open; showing = open; panel.hidden = !open; tint.style.cursor = open ? 'crosshair' : ''; tint.style.pointerEvents = open ? 'auto' : 'none'; draw(); if (!open) page.closed(); return open; },
     forget() { undo = []; note.textContent = ''; },
     get open() { return open; },
   };
+  return api;
 }

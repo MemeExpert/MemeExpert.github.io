@@ -1,29 +1,31 @@
 [
   {
-    "id": "field",
-    "name": "grass field",
-    "zoom": 1.8,
-    "contrast": 1.3,
-    "saturation": 0.72,
-    "exposure": 0.85
-  },
-  {
     "id": "river",
     "name": "mountain river",
+    "short": "River",
     "exposure": 0.62,
     "focus": [
       0.5,
       0.9
-    ],
-    "first": true
+    ]
   },
   {
     "id": "ocean",
     "name": "ocean",
+    "short": "Ocean",
     "exposure": 0.8,
     "focus": [
       0.5,
       1
     ]
+  },
+  {
+    "id": "field",
+    "name": "grass field",
+    "short": "Grass",
+    "zoom": 1.8,
+    "contrast": 1.3,
+    "saturation": 0.72,
+    "exposure": 0.85
   }
 ]

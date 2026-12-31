@@ -16,7 +16,8 @@ export function soften(a, w, h, r, times) {
     let sum = 0;
     for (let i = -r; i <= r; i++) sum += at(i);
     for (let i = 0; i < n; i++) {
-      dst[start + i * step] = sum / (2 * r + 1);
+      // drop the vanishingly small: processors slow to a crawl on such numbers
+      dst[start + i * step] = sum > 1e-20 || sum < -1e-20 ? sum / (2 * r + 1) : 0;
       sum += at(i + r + 1) - at(i - r);
     }
   };

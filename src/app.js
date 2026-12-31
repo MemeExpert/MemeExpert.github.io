@@ -1,0 +1,198 @@
+// The page: open a photo, see it drawn in moving strokes, and adjust it.
+//   ?photo=river  open on an example from photos/scenes.json
+//   ?cell=6x8     size of the strokes' cells, in pixels
+//   ?t=0.25       freeze at a point in the loop (0 to 1)
+// Keys: X and C change the stroke width and height (with shift, down), W the
+// wind, B shows it without strokes, M the material map, E edits it, H hides the
+// controls.
+import { Painter } from './gl.js';
+import { StrokeLayer, readCell, cellKey } from './strokes.js';
+import { makeBackdrop } from './backdrop.js';
+import { listScenes, openScene, bestExposure } from './scenes.js';
+import { mapToCanvas } from './map.js';
+import { makeEditor } from './paint.js';
+
+const LOOP = 12;   // seconds
+const query = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
+const canvas = $('view');
+// the local server can save maps into the project; on the web there is nowhere to
+const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+
+let hush;
+function say(text, stay = false) {
+  clearTimeout(hush);
+  $('message').textContent = text; $('message').hidden = !text;
+  if (text && !stay) hush = setTimeout(() => say(''), 6000);
+}
+
+let painter;
+try { painter = new Painter(canvas); } catch (e) { say(e.message, true); throw e; }
+
+let scenes = [], scene = null, view = null;
+let cell = readCell(query.get('cell')), strokes = true, gust = 1, exposure = 1, whole = false;
+
+// The picture's size in its own pixels. Each covers a whole number of screen
+// pixels, so strokes stay even on displays set to 125% and the like.
+function room() {
+  const ratio = devicePixelRatio || 1, each = Math.max(1, Math.round(ratio)) / ratio;
+  let w = innerWidth / each, h = innerHeight / each;
+  // on a phone the editor takes the lower half, so all of the photo goes above it
+  const above = editor.open && innerWidth <= 640;
+  if (above) h *= 0.52;
+  if (whole || above) {
+    const k = Math.min(w / scene.img.width, h / scene.img.height);
+    w = scene.img.width * k; h = scene.img.height * k;
+  }
+  return { w: Math.max(48, Math.floor(w)), h: Math.max(48, Math.floor(h)), each, above };
+}
+
+function build() {
+  const { w, h, each, above } = room();
+  // showing the whole photo leaves no room for an example's own zoom
+  const backdrop = makeBackdrop(painter, whole || above ? { ...scene, settings: { ...scene.settings, zoom: 1 } } : scene, w, h), old = view;
+  painter.resize(w, h);
+  Object.assign(canvas.style, { width: `${w * each}px`, height: `${h * each}px`, left: `${Math.max(0, (innerWidth - w * each) / 2)}px`, top: `${above ? 0 : Math.max(0, (innerHeight - h * each) / 2)}px` });
+  view = { w, h, backdrop, layer: new StrokeLayer(painter, w, h, { cell }) };
+  if (old) { old.layer.free(); old.backdrop.free(); }
+  editor.draw();
+}
+
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+
+// only the latest request to open something counts
+let asked = 0;
+async function open(settings) {
+  const mine = ++asked;
+  say(`Opening ${settings.name}`, true);
+  await nextFrame();   // let the message show before the heavy work
+  try {
+    const next = await openScene(settings);
+    if (mine !== asked) return;
+    scene = next;
+    whole = Boolean(settings.url);
+    exposure = settings.exposure ?? bestExposure(scene.img);
+    editor.forget();
+    build();
+    showState();
+    say(settings.url ? 'If something moves that should be still, or the other way round, use Fix what moves.' : '');
+  } catch (e) { console.error(e); if (mine === asked) say(e.message); }
+}
+
+function openFile(file) {
+  if (!file) return;
+  if (file.type && !file.type.startsWith('image/')) { say('That file is not a photo.'); return; }
+  const url = URL.createObjectURL(file), name = file.name.replace(/\.[^.]+$/, '') || 'photo';
+  let id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'photo';
+  for (let n = 2, base = id; scenes.some((s) => s.id === id); n++) id = `${base.slice(0, 36)}-${n}`;
+  open({ id, name, url }).finally(() => { if (scene?.settings.url !== url) URL.revokeObjectURL(url); });
+}
+
+const asDataUrl = (blob) => new Promise((done, fail) => { const r = new FileReader(); r.onload = () => done(r.result); r.onerror = () => fail(r.error); r.readAsDataURL(blob); });
+// writes the map, and for a photo of your own the photo and its entry in scenes.json too
+async function save() {
+  const { settings, map } = scene, send = { id: settings.id, map: mapToCanvas(map).toDataURL('image/png') };
+  if (settings.url) Object.assign(send, { image: await asDataUrl(await (await fetch(settings.url)).blob()), name: settings.name });
+  const r = await fetch('save-scene', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(send) });
+  if (!r.ok) throw new Error(await r.text() || 'Could not save.');
+  scenes = await listScenes();
+  if (settings.url) { URL.revokeObjectURL(settings.url); scene.settings = scenes.find((s) => s.id === settings.id); showExamples(); }
+  return 'Saved.';
+}
+
+const editor = makeEditor({ canvas, scene: () => scene, view: () => view, save: LOCAL ? save : null, closed: () => { $('controls').hidden = false; if (innerWidth <= 640) build(); } });
+
+function render(t) {
+  view.backdrop.draw(t, gust, exposure);
+  if (strokes) view.layer.render(view.backdrop.scene); else painter.show(view.backdrop.scene.textures[0]);
+}
+
+// for the console: strokesPage.t = 0.25 freezes the loop there, null lets it run
+const page = window.strokesPage = { t: query.has('t') ? Number(query.get('t')) : null, painter, render, get view() { return view; }, get scene() { return scene; } };
+const started = performance.now();
+const now = () => page.t ?? (Math.max(0, performance.now() - started) / 1000 / LOOP) % 1;
+function frame() {
+  gust += (Number($('wind').value) / 100 - gust) * 0.03;   // the wind picks up and drops gradually
+  if (view) render(now());
+  requestAnimationFrame(frame);
+}
+
+// ---- controls
+function showExamples() {
+  $('examples').replaceChildren(...scenes.map((s) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: s.short || s.name });
+    b.onclick = () => open(s);
+    b.dataset.id = s.id;
+    return b;
+  }));
+}
+function showState() {
+  $('wide').value = cell[0]; $('tall').value = cell[1]; $('light').value = Math.round(exposure * 100);
+  $('wideNow').value = cell[0]; $('tallNow').value = cell[1]; $('lightNow').value = $('light').value;
+  $('windNow').value = $('wind').value;
+  $('fit').textContent = whole ? 'Fill the window' : 'Whole photo';
+  $('compare').setAttribute('aria-pressed', !strokes);
+  for (const b of $('examples').children) b.setAttribute('aria-pressed', b.dataset.id === scene?.settings.id);
+}
+let later = 0;
+function resizeStrokes(next) {
+  cell = next;
+  showState();
+  // a new size means new shaders, so when a slider is dragged do it once a frame
+  if (view && !later) later = requestAnimationFrame(() => { later = 0; view.layer.free(); view.layer = new StrokeLayer(painter, view.w, view.h, { cell }); });
+}
+function hideControls(hide) { $('controls').hidden = hide; $('show').hidden = !hide; }
+function edit() {
+  if (!view) return;
+  if (editor.toggle()) {
+    $('controls').hidden = true; $('show').hidden = true;
+    if (innerWidth <= 640) build();
+  }
+}
+
+$('file').onchange = (e) => { openFile(e.target.files[0]); e.target.value = ''; };
+$('wide').oninput = (e) => resizeStrokes([Number(e.target.value), cell[1]]);
+$('tall').oninput = (e) => resizeStrokes([cell[0], Number(e.target.value)]);
+$('light').oninput = (e) => { exposure = Number(e.target.value) / 100; showState(); };
+$('wind').oninput = showState;
+$('fit').onclick = () => { if (!scene) return; whole = !whole; build(); showState(); };
+$('compare').onclick = () => { strokes = !strokes; showState(); };
+$('edit').onclick = edit;
+$('hide').onclick = () => { hideControls(true); $('show').focus(); };
+$('show').onclick = () => { hideControls(false); $('hide').focus(); };
+$('picture').onclick = () => {
+  if (!view) return;
+  render(now());   // the canvas can only be read straight after drawing
+  canvas.toBlob((blob) => {
+    if (!blob) { say('The picture could not be saved.'); return; }
+    const url = URL.createObjectURL(blob);
+    Object.assign(document.createElement('a'), { href: url, download: `${scene.settings.id}-strokes.png` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  });
+};
+
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || !view) return;
+  const size = cellKey(cell, e), k = e.key.toLowerCase();
+  if (size) resizeStrokes(size);
+  if (k === 'b') $('compare').click();
+  if (k === 'e') edit();
+  if (k === 'm') editor.toggleMap();
+  if (k === 'w') { const v = Number($('wind').value); $('wind').value = v < 50 ? 100 : v < 150 ? 200 : 0; showState(); }
+  if (k === 'h' && !editor.open) hideControls(!$('controls').hidden);
+});
+addEventListener('paste', (e) => openFile([...e.clipboardData.files][0]));
+let over = 0;
+addEventListener('dragenter', (e) => { e.preventDefault(); over++; $('drop').hidden = false; });
+addEventListener('dragleave', () => { if (--over <= 0) { over = 0; $('drop').hidden = true; } });
+addEventListener('dragover', (e) => e.preventDefault());
+addEventListener('drop', (e) => { e.preventDefault(); over = 0; $('drop').hidden = true; openFile(e.dataTransfer.files[0]); });
+let timer;
+addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { if (scene) build(); }, 200); });
+
+showState();
+requestAnimationFrame(frame);
+try {
+  scenes = await listScenes();
+  showExamples();
+  await open(scenes.find((s) => s.id === query.get('photo')) || scenes[0]);
+} catch (e) { say(e.message, true); }

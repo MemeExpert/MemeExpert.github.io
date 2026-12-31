@@ -49,7 +49,7 @@ export function guessFlow(map, img) {
   const [bc, bs] = lines(banks, 1, (i) => banks[i] > 0.02), [lc, ls] = lines(light, 1, (i) => deep[i] > 0.98);
   // give banks and streaks an equal say however strong each happens to be
   const power = (c, s) => { let p = 0; for (let i = 0; i < n; i++) p += Math.hypot(c[i], s[i]); return p || 1; };
-  const kb = 1 / power(bc, bs), kl = 1 / power(lc, ls);
+  const kb = 1e6 / power(bc, bs), kl = 1e6 / power(lc, ls);
   const C = bc.map((v, i) => v * kb + lc[i] * kl), S = bs.map((v, i) => v * kb + ls[i] * kl);
 
   // the photo's overall direction, leaning downhill

@@ -2,11 +2,35 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>Stroke scenes</title>
-<meta name="description" content="Photos and scenes redrawn as small moving strokes that follow the wind and water.">
+<title>Stroke scenes: turn a photo into moving strokes</title>
+<meta name="description" content="Open a photo and see it redrawn as thousands of small strokes, with flowing water, swaying grass and drifting clouds. Free, and your photo never leaves your device.">
+<meta name="theme-color" content="#0b0d10">
 <link rel="stylesheet" href="style.css">
-<canvas id="view"></canvas>
-<nav><b>Photos</b> <a href="walk.html">Walking scene</a> <a href="characters.html">Characters</a> <a href="https://github.com/MemeExpert/MemeExpert.github.io">Source</a></nav>
-<pre id="info">Starting</pre>
-<script type="module" src="src/photo.js"></script>
+<canvas id="view" role="img" aria-label="The photo, redrawn as moving strokes"></canvas>
+
+<section id="controls" aria-label="Controls">
+  <h1>Stroke scenes</h1>
+  <p>Turn a photo into moving strokes.</p>
+  <label class="main button">Choose a photo<input id="file" type="file" accept="image/*"></label>
+  <p class="small">Your photo stays on your device. Nothing is uploaded.</p>
+  <div id="examples" role="group" aria-label="Examples"></div>
+  <div class="sliders">
+    <label for="wide">Stroke width</label><input id="wide" type="range" min="3" max="20"><output id="wideNow"></output>
+    <label for="tall">Stroke height</label><input id="tall" type="range" min="3" max="24"><output id="tallNow"></output>
+    <label for="light">Brightness</label><input id="light" type="range" min="30" max="160"><output id="lightNow"></output>
+    <label for="wind">Wind</label><input id="wind" type="range" min="0" max="200" value="100"><output id="windNow"></output>
+  </div>
+  <div class="pair">
+    <button id="fit" type="button"></button>
+    <button id="compare" type="button" aria-pressed="false">Without strokes</button>
+    <button id="edit" type="button">Fix what moves</button>
+    <button id="picture" type="button">Save picture</button>
+  </div>
+  <p class="small"><button id="hide" type="button" class="link">Hide controls</button> <a href="https://github.com/MemeExpert/MemeExpert.github.io">Source code</a></p>
+</section>
+<button id="show" type="button" hidden>Controls</button>
+<p id="message" role="status" hidden></p>
+<div id="drop" hidden>Drop the photo to open it</div>
+<noscript>This page needs JavaScript to draw.</noscript>
+<script type="module" src="src/app.js"></script>
 </html>

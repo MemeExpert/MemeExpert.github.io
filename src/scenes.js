@@ -4,7 +4,7 @@
 //   focus       [across, down], which part to keep when it is cropped
 //   exposure    brightness; below 1 keeps strokes visible in white water and sky
 //   contrast, saturation   1 = as in the photo
-//   first       true for the scene the page opens on
+//   short       a shorter name for its button
 //   wind        where the wind blows to, in degrees (0 = right, 90 = up)
 import { emptyMap, mapFromImage } from './map.js';
 import { guessMap } from './guess.js';
@@ -18,8 +18,21 @@ export async function listScenes() {
 export async function openImage(url, name) {
   const img = new Image();
   img.src = url;
-  try { await img.decode(); } catch { throw new Error(`Could not open ${name}.`); }
+  try { await img.decode(); } catch { throw new Error(`${name} could not be opened. Try a JPEG, PNG or WebP file.`); }
   return img;
+}
+
+// A brightness that leaves the strokes room to stand out from the brightest
+// parts of a photo, and lifts dark photos a little.
+export function bestExposure(img) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 64;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0, 64, 64);
+  const d = g.getImageData(0, 0, 64, 64).data, light = [];
+  for (let i = 0; i < d.length; i += 4) light.push(((0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255) ** 2.2);
+  light.sort((a, b) => a - b);
+  return Math.min(1.3, Math.max(0.55, 0.45 / Math.max(0.05, light[Math.floor(light.length * 0.92)])));
 }
 
 // Loads the photo and its map. A scene without a map gets a first guess.

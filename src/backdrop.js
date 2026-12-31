@@ -4,9 +4,10 @@ import { findBlades } from './blades.js';
 import { motionProgram } from './motion.js';
 import { mapTextures, horizonOf, has } from './map.js';
 
-// Returns { w, h, scene, crop, draw(t, gust), refreshMap(), free() }. draw fills
+// Returns { w, h, scene, crop, draw(t, gust, exposure), refreshMap(), free() }. draw fills
 // `scene` with the photo as it looks at point t of its loop (0 to 1), for the
-// stroke layer to read. gust is the wind's strength (1 = a fresh breeze).
+// stroke layer to read. gust is the wind's strength (1 = a fresh breeze);
+// exposure is brightness, and below 1 keeps strokes visible in white water and sky.
 export function makeBackdrop(painter, { settings, img, map }, w, h) {
   // the largest piece of the photo with this shape
   const zoom = Math.min(img.width / w, img.height / h) / (settings.zoom ?? 1), [fx, fy] = settings.focus || [0.5, 0.5];
@@ -23,7 +24,7 @@ export function makeBackdrop(painter, { settings, img, map }, w, h) {
   const inputs = {
     tPhoto: painter.fromImage(picture, { photo: true }), tRuns: findDirection(painter, picture).texture,
     tBlades: null, tMap: null, tCurrent: null,
-    uRes: [w, h], uWind: [Math.cos(wind), Math.sin(wind)], uExposure: settings.exposure ?? 1,
+    uRes: [w, h], uWind: [Math.cos(wind), Math.sin(wind)], 
     // where this crop lies in the whole photo, with y up
     uMapAt: [crop.x / img.width, 1 - (crop.y + crop.h) / img.height], uMapSize: [crop.w / img.width, crop.h / img.height],
   };
@@ -39,7 +40,7 @@ export function makeBackdrop(painter, { settings, img, map }, w, h) {
   refreshMap();
   return {
     w, h, scene, crop, refreshMap,
-    draw(t, gust = 1) { painter.draw(program, scene, { ...inputs, uT: t, uGust: gust }); },
+    draw(t, gust = 1, exposure = 1) { painter.draw(program, scene, { ...inputs, uT: t, uGust: gust, uExposure: exposure }); },
     free() { painter.free(scene, program, inputs.tPhoto, inputs.tRuns, inputs.tBlades, inputs.tMap, inputs.tCurrent); },
   };
 }
