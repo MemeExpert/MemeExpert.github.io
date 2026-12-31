@@ -122,7 +122,7 @@ export const MATERIALS = [
     light = photo(from(uv, vec2(cos(lean), sin(lean)) * rock * 2.4 * unit * edge)) * (1.0 + 0.12 * rock);
 
     float veil = 0.0;
-    for (int i = -3; i <= 3; i++) if (int(what(uv + vec2(float(i) * 9.0 * unit / uRes.x, 0.0)).x * 255.0 + 0.5) == 1) veil += 0.3;
+    for (int i = -3; i <= 3; i++) if (int(what(uv + vec2(float(i) * 0.007 / uMapSize.x, 0.0)).x * 255.0 + 0.5) == 1) veil += 0.3;
     veil = min(veil, 1.0);
     vec2 d = current(uv);
     float cycle = 8.0 * uT + 0.6 * noise(uv * 7.0), a = fract(cycle), b = fract(cycle + 0.5);
@@ -141,8 +141,9 @@ export const MATERIALS = [
     float cycle = 8.0 * uT + 0.6 * noise(uv * 7.0), a = fract(cycle), b = fract(cycle + 0.5), blend = abs(a * 2.0 - 1.0), sum = 0.0;
     vec2 sa = d * (a - 0.5) * 105.0 * unit, sb = d * (b - 0.5) * 105.0 * unit;
     vec3 water = vec3(0.0);
+    // steps are a share of the photo, so they reach as far however closely it is cropped
     for (int i = -6; i <= 6; i++) {
-      vec2 u = uv + vec2(float(i) * 8.0 * unit / uRes.x, 0.0);
+      vec2 u = uv + vec2(float(i) * 0.0075 / uMapSize.x, 0.0);
       if (int(what(u).x * 255.0 + 0.5) != 1) continue;
       float w = 1.0 / (1.0 + float(i * i));
       water += w * mix(photo(from(u, sa)), photo(from(u, sb)), blend);
@@ -150,7 +151,7 @@ export const MATERIALS = [
     }
     vec3 behind = photo(uv);
     float foam = mix(streaks(at - sa, d, unit, mod(floor(cycle), 8.0)), streaks(at - sb, d, unit, 20.0 + mod(floor(cycle + 0.5), 8.0)), blend);
-    light = sum > 0.0 ? mix(behind, water / sum, 0.88) : dot(behind, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.7, 1.0, 1.25);
+    light = sum > 0.0 ? mix(behind, water / sum, 0.88) : dot(behind, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.3, 0.45, 0.6);
     light *= 1.0 + 0.42 * foam;
     run = vec2(d.x * d.x - d.y * d.y, 2.0 * d.x * d.y);
     turn = 0.12 * foam;` },
