@@ -41,6 +41,7 @@ Arrows show which way the water runs, guessed from its banks and streaks. To cor
 - `src/app.js`, `src/scenes.js`: the page and its controls, and loading photos.
 - `src/backdrop.js`: a moving photo, ready for the strokes.
 - `src/blades.js`: finds the separate blades in a close-up of grass.
+- `publish.mjs`: copies the committed site into its GitHub Pages repo, stamped with a version.
 - `src/direction.js`: finds which way a photo's texture runs.
 
 To draw another scene through the strokes, write a shader that ends with `writeScene(linearColour, angle, weight)`, draw it into `painter.sceneTarget(width, height)`, and pass that to `StrokeLayer.render`. A weight of 0 means no direction, and those cells use dots.

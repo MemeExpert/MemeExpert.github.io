@@ -10,7 +10,7 @@ import { emptyMap, mapFromImage } from './map.js';
 import { guessMap } from './guess.js';
 
 export async function listScenes() {
-  const r = await fetch('photos/scenes.json');
+  const r = await fetch('photos/scenes.json', { cache: 'no-cache' });
   if (!r.ok) throw new Error('Could not read photos/scenes.json.');
   return r.json();
 }
@@ -40,7 +40,7 @@ export async function openScene(settings) {
   const img = await openImage(settings.url || `photos/${settings.file || settings.id + '.jpg'}`, settings.name);
   let map = null;
   if (!settings.url) {
-    const r = await fetch(`photos/${settings.id}.map.png`);
+    const r = await fetch(`photos/${settings.id}.map.png`, { cache: 'no-cache' });
     if (r.ok) {
       const url = URL.createObjectURL(await r.blob());
       map = mapFromImage(await openImage(url, `the map for ${settings.name}`));

@@ -5,7 +5,7 @@
 <title>Stroke scenes: turn a photo into moving strokes</title>
 <meta name="description" content="Open a photo and see it redrawn as thousands of small strokes, with flowing water, swaying grass and drifting clouds. Free, and your photo never leaves your device.">
 <meta name="theme-color" content="#0b0d10">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=22e2bbc">
 <canvas id="view" role="img" aria-label="The photo, redrawn as moving strokes"></canvas>
 
 <section id="controls" aria-label="Controls">
@@ -32,5 +32,6 @@
 <p id="message" role="status" hidden></p>
 <div id="drop" hidden>Drop the photo to open it</div>
 <noscript>This page needs JavaScript to draw.</noscript>
-<script type="module" src="src/app.js"></script>
+<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=22e2bbc","./src/backdrop.js":"./src/backdrop.js?v=22e2bbc","./src/blades.js":"./src/blades.js?v=22e2bbc","./src/direction.js":"./src/direction.js?v=22e2bbc","./src/flow.js":"./src/flow.js?v=22e2bbc","./src/gl.js":"./src/gl.js?v=22e2bbc","./src/glsl.js":"./src/glsl.js?v=22e2bbc","./src/guess.js":"./src/guess.js?v=22e2bbc","./src/map.js":"./src/map.js?v=22e2bbc","./src/materials.js":"./src/materials.js?v=22e2bbc","./src/motion.js":"./src/motion.js?v=22e2bbc","./src/paint.js":"./src/paint.js?v=22e2bbc","./src/scenes.js":"./src/scenes.js?v=22e2bbc","./src/strokes.js":"./src/strokes.js?v=22e2bbc"}}</script>
+<script type="module" src="src/app.js?v=22e2bbc"></script>
 </html>
