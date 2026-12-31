@@ -176,6 +176,10 @@ $('saving').onclick = () => {
   $('save').hidden = !open; $('saving').setAttribute('aria-expanded', open);
   if (open) $('save').scrollIntoView({ block: 'nearest' });
 };
+// the i shows its note on hover; a click or tap keeps it open until the next one
+const explain = (on) => $('why').setAttribute('aria-expanded', on);
+$('why').onclick = () => explain($('why').getAttribute('aria-expanded') !== 'true');
+addEventListener('pointerdown', (e) => { if (e.target !== $('why')) explain(false); });
 $('hide').onclick = () => { hideControls(true); $('show').focus(); };
 $('show').onclick = () => { hideControls(false); $('hide').focus(); };
 $('picture').onclick = () => {
@@ -209,6 +213,7 @@ $('video').onclick = async () => {
 };
 
 addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') explain(false);
   if (!view || recording) return;
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && !e.altKey && editor.open && (k === 'z' || k === 'y')) {
