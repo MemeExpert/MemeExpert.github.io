@@ -15,7 +15,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A waterfall, half as a photo and half drawn in small hatches">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=57040c9">
+<link rel="stylesheet" href="style.css?v=28c956c">
 <canvas id="view" role="img" aria-label="The photo, redrawn as moving hatches"></canvas>
 
 <section id="controls" aria-label="Controls">
@@ -24,7 +24,7 @@
   <label class="main button">Upload photo<input id="file" type="file" accept="image/*"></label>
   <div class="small private">Photos stay on your device.
     <button id="why" type="button" aria-label="About privacy and how this works" aria-expanded="false" aria-describedby="whyText"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7.25" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="4.9" r="1" fill="currentColor"/><path d="M8 7.4v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
-    <p id="whyText" role="tooltip">Your photo is never uploaded to a server. All the work happens in-browser, on your own device, so nobody else can see it.<br><br>An image segmentation model (not genAI) reads what your image is, then my code applies a flow map to it, and finally shades it with small ASCII-like hatches.</p>
+    <p id="whyText" role="tooltip">Your photo is never uploaded to a server. All the work happens in-browser, on your own device, so nobody else can see it.<br><br>An image segmentation model (not genAI) works out what's in your photo, then my code maps how each part should move and redraws it all in small ASCII-like hatches.</p>
   </div>
   <div id="examples" role="group" aria-label="Examples"></div>
   <div class="settings">
@@ -72,6 +72,6 @@
 </div>
 <div id="drop" hidden>Drop the photo to open it</div>
 <noscript>This page needs JavaScript to draw.</noscript>
-<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=57040c9","./src/backdrop.js":"./src/backdrop.js?v=57040c9","./src/blades.js":"./src/blades.js?v=57040c9","./src/direction.js":"./src/direction.js?v=57040c9","./src/falling.js":"./src/falling.js?v=57040c9","./src/flow.js":"./src/flow.js?v=57040c9","./src/gl.js":"./src/gl.js?v=57040c9","./src/glsl.js":"./src/glsl.js?v=57040c9","./src/guess.js":"./src/guess.js?v=57040c9","./src/map.js":"./src/map.js?v=57040c9","./src/materials.js":"./src/materials.js?v=57040c9","./src/motion.js":"./src/motion.js?v=57040c9","./src/mp4.js":"./src/mp4.js?v=57040c9","./src/paint.js":"./src/paint.js?v=57040c9","./src/recognise.js":"./src/recognise.js?v=57040c9","./src/scenes.js":"./src/scenes.js?v=57040c9","./src/strokes.js":"./src/strokes.js?v=57040c9","./src/video.js":"./src/video.js?v=57040c9"}}</script>
-<script type="module" src="src/app.js?v=57040c9"></script>
+<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=28c956c","./src/backdrop.js":"./src/backdrop.js?v=28c956c","./src/blades.js":"./src/blades.js?v=28c956c","./src/direction.js":"./src/direction.js?v=28c956c","./src/falling.js":"./src/falling.js?v=28c956c","./src/flow.js":"./src/flow.js?v=28c956c","./src/gl.js":"./src/gl.js?v=28c956c","./src/glsl.js":"./src/glsl.js?v=28c956c","./src/guess.js":"./src/guess.js?v=28c956c","./src/map.js":"./src/map.js?v=28c956c","./src/materials.js":"./src/materials.js?v=28c956c","./src/motion.js":"./src/motion.js?v=28c956c","./src/mp4.js":"./src/mp4.js?v=28c956c","./src/paint.js":"./src/paint.js?v=28c956c","./src/recognise.js":"./src/recognise.js?v=28c956c","./src/scenes.js":"./src/scenes.js?v=28c956c","./src/strokes.js":"./src/strokes.js?v=28c956c","./src/video.js":"./src/video.js?v=28c956c"}}</script>
+<script type="module" src="src/app.js?v=28c956c"></script>
 </html>
