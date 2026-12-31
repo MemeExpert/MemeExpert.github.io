@@ -32,7 +32,10 @@ export function makeBackdrop(painter, { settings, img, map }, w, h) {
   const refreshMap = (now = map) => {
     painter.free(inputs.tMap, inputs.tCurrent);
     Object.assign(inputs, mapTextures(painter, now));
-    inputs.uHorizon = 1 - (horizonOf(now) * img.height - crop.y) / crop.h;
+    // Water that reaches the top of the photo is seen from above, with no far
+    // and near to it, so set the horizon well out of sight.
+    const horizon = horizonOf(now);
+    inputs.uHorizon = horizon < 0.02 ? 1.7 : 1 - (horizon * img.height - crop.y) / crop.h;
     // blades take a moment to find, so only look when the map asks for them
     if (has(now, 'blades') && !blades) { painter.free(inputs.tBlades); blades = findBlades(painter, picture); inputs.tBlades = blades.texture; }
     inputs.tBlades ??= painter.fromBytes(1, 1, new Uint8Array(4));

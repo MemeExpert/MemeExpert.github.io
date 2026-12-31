@@ -20,8 +20,12 @@
     "id": "ocean",
     "name": "ocean",
     "short": "Ocean",
-    "exposure": 1.15,
-    "file": "blue-ocean.jpg"
+    "exposure": 0.8,
+    "file": "evening-sea.jpg",
+    "focus": [
+      0.5,
+      1
+    ]
   },
   {
     "id": "forest",
