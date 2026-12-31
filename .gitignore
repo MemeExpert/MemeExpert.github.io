@@ -1,0 +1,3 @@
+.claude/settings.local.json
+# exported clips are large; keep them out of the history
+videos/

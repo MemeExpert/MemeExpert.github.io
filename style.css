@@ -1,0 +1,31 @@
+body { margin: 0; overflow: hidden; background: #0b0d10; }
+canvas { position: fixed; top: 0; left: 0; image-rendering: pixelated; }
+#info {
+  position: fixed; left: 12px; bottom: 12px; margin: 0; padding: 8px 10px; pointer-events: none;
+  font: 12px/1.45 ui-monospace, Consolas, monospace; color: #f2f4f7; background: #0b0d10b3; border-radius: 4px;
+}
+#info.top { top: 92px; bottom: auto; }
+#tint { pointer-events: none; touch-action: none; }
+#paint {
+  position: fixed; top: 12px; right: 12px; width: 190px; display: grid; gap: 4px; padding: 10px;
+  font: 13px/1.4 system-ui, sans-serif; color: #f2f4f7; background: #0b0d10e6; border-radius: 6px;
+}
+#paint[hidden], canvas[hidden] { display: none; }
+#paint button {
+  display: flex; align-items: center; gap: 8px; padding: 5px 8px; font: inherit; color: inherit; text-align: left;
+  background: #ffffff14; border: 1px solid transparent; border-radius: 4px; cursor: pointer;
+}
+#paint button:hover { background: #ffffff26; }
+#paint button[aria-pressed="true"] { border-color: #f2f4f7; }
+#paint i { width: 14px; height: 14px; border-radius: 3px; }
+#paint label { display: grid; margin-top: 6px; }
+#paint div { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+#paint p { margin: 4px 0 0; font-size: 12px; color: #b9c0ca; }
+#paint p:empty { display: none; }
+nav {
+  position: fixed; top: 12px; left: 12px; display: flex; gap: 12px; padding: 6px 10px;
+  font: 13px/1.4 system-ui, sans-serif; color: #f2f4f7; background: #0b0d10b3; border-radius: 4px;
+}
+nav a { color: #b9d3ff; }
+nav[hidden] { display: none; }
+@media (max-width: 700px), (pointer: coarse) { #info { max-width: calc(100vw - 44px); white-space: pre-wrap; } }

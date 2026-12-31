@@ -1,0 +1,45 @@
+// A scene (photo and material map) cropped to a size and ready to be drawn moving.
+import { findDirection } from './direction.js';
+import { findBlades } from './blades.js';
+import { motionProgram } from './motion.js';
+import { mapTextures, horizonOf, has } from './map.js';
+
+// Returns { w, h, scene, crop, draw(t, gust), refreshMap(), free() }. draw fills
+// `scene` with the photo as it looks at point t of its loop (0 to 1), for the
+// stroke layer to read. gust is the wind's strength (1 = a fresh breeze).
+export function makeBackdrop(painter, { settings, img, map }, w, h) {
+  // the largest piece of the photo with this shape
+  const zoom = Math.min(img.width / w, img.height / h) / (settings.zoom ?? 1), [fx, fy] = settings.focus || [0.5, 0.5];
+  const crop = { w: w * zoom, h: h * zoom };
+  crop.x = (img.width - crop.w) * fx; crop.y = (img.height - crop.h) * fy;
+  const picture = document.createElement('canvas');
+  picture.width = w; picture.height = h;
+  const g = picture.getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingQuality = 'high';
+  g.filter = `contrast(${settings.contrast ?? 1}) saturate(${settings.saturation ?? 1})`;
+  g.drawImage(img, crop.x, crop.y, crop.w, crop.h, 0, 0, w, h);
+
+  const scene = painter.sceneTarget(w, h), program = motionProgram(painter), wind = ((settings.wind ?? 20) * Math.PI) / 180;
+  const inputs = {
+    tPhoto: painter.fromImage(picture, { photo: true }), tRuns: findDirection(painter, picture).texture,
+    tBlades: null, tMap: null, tCurrent: null,
+    uRes: [w, h], uWind: [Math.cos(wind), Math.sin(wind)], uExposure: settings.exposure ?? 1,
+    // where this crop lies in the whole photo, with y up
+    uMapAt: [crop.x / img.width, 1 - (crop.y + crop.h) / img.height], uMapSize: [crop.w / img.width, crop.h / img.height],
+  };
+  let blades = null;
+  const refreshMap = (now = map) => {
+    painter.free(inputs.tMap, inputs.tCurrent);
+    Object.assign(inputs, mapTextures(painter, now));
+    inputs.uHorizon = 1 - (horizonOf(now) * img.height - crop.y) / crop.h;
+    // blades take a moment to find, so only look when the map asks for them
+    if (has(now, 'blades') && !blades) { painter.free(inputs.tBlades); blades = findBlades(painter, picture); inputs.tBlades = blades.texture; }
+    inputs.tBlades ??= painter.fromBytes(1, 1, new Uint8Array(4));
+  };
+  refreshMap();
+  return {
+    w, h, scene, crop, refreshMap,
+    draw(t, gust = 1) { painter.draw(program, scene, { ...inputs, uT: t, uGust: gust }); },
+    free() { painter.free(scene, program, inputs.tPhoto, inputs.tRuns, inputs.tBlades, inputs.tMap, inputs.tCurrent); },
+  };
+}
