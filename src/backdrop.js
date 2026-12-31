@@ -57,7 +57,7 @@ export function makeBackdrop(painter, { settings, img, map }, w, h) {
   return {
     w, h, crop, refreshMap,
     get scene() { return shown; },
-    draw(t, { gust = 1, exposure = 1, grain = 5 } = {}) {
+    draw(t, { gust = 1, exposure = 1, grain = 6 } = {}) {
       const now = { ...inputs, uT: t, uGust: gust, uExposure: exposure };
       painter.draw(program, shown = scene, now);
       if (!falling) return;
