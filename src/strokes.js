@@ -13,7 +13,7 @@
 // either can be. Small cells keep more of the scene; large ones make bolder
 // strokes.
 export const CELL = [5, 7];
-const LEAST = 3, MOST = 32;
+export const LEAST = 3, MOST = 32;
 // Reads "6x8"; anything else gives the usual size.
 export function readCell(text) {
   const m = /^(\d+)x(\d+)$/.exec(text || ''), size = m && [Number(m[1]), Number(m[2])];

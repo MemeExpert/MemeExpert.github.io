@@ -13,7 +13,8 @@ const TINTS = MATERIALS.map((m) => rgb(m.tint));
 
 // page: { canvas, scene() -> { img, map, settings }, view() -> { backdrop }, closed(), save() or null }
 export function makeEditor(page) {
-  let open = false, showing = false, chosen = material('stream'), size = 26, undo = [], aiming = false, aim = null;
+  let last = null, dragged = null;   // a paint stroke, or a drag to turn water, in progress
+  let open = false, showing = false, chosen = material('stream'), size = 26, past = [], future = [], aiming = false, aim = null;
   const tint = document.createElement('canvas'), g = tint.getContext('2d');
   tint.id = 'tint'; tint.hidden = true;
   page.canvas.after(tint);
@@ -35,23 +36,49 @@ export function makeEditor(page) {
   label.append('Brush size', brush);
   const note = Object.assign(document.createElement('p'), { textContent: '' });
   const tool = (text, run) => { const b = document.createElement('button'); b.textContent = text; b.onclick = run; return b; };
-  aim = tool('Bend flow', () => { aiming = !aiming; aim.setAttribute('aria-pressed', aiming); });
+  aim = tool('Set direction', () => { aiming = !aiming; aim.setAttribute('aria-pressed', aiming); });
   aim.className = 'aim';
+  const undoButton = tool('Undo', () => step(past, future)), redoButton = tool('Redo', () => step(future, past));
+  undoButton.title = 'Ctrl+Z'; redoButton.title = 'Ctrl+Y';
   const row = document.createElement('div');
   row.className = 'pair';
+  const finish = tool('Done', () => { api.toggle(); });
+  finish.className = 'wide';
   row.append(
-    tool('Undo', () => { const was = undo.pop(); if (was) { Object.assign(page.scene().map, was); done(); } }),
-    tool('Guess flow', () => { keep(); guessFlow(page.scene().map, page.scene().img); done(); }),
-    tool('Guess all', () => { keep(); Object.assign(page.scene().map, guessMap(page.scene().img)); done(); }),
-    ...(page.save ? [tool('Save', async () => { note.textContent = 'Saving'; try { note.textContent = await page.save(); } catch (e) { note.textContent = e.message; } })] : []),
-    tool('Done', () => { api.toggle(); }),
+    aim,
+    tool('Auto direction', () => { keep(); guessFlow(page.scene().map, page.scene().img); done(); }),
+    tool('Auto detect', () => { keep(); Object.assign(page.scene().map, guessMap(page.scene().img)); done(); }),
+    tool('Clear all', () => { keep(); const { map } = page.scene(); map.kind.fill(0); map.fx.fill(0); map.fy.fill(0); done(); }),
+    undoButton, redoButton,
+    ...(page.save ? [Object.assign(tool('Save to project', async () => { note.textContent = 'Saving'; try { note.textContent = await page.save(); } catch (e) { note.textContent = e.message; } }), { className: 'wide' })] : []),
+    finish,
   );
-  panel.append(label, aim, row, Object.assign(document.createElement('p'), { textContent: 'Pick what something is made of, then paint over it. To turn water, press Bend flow and drag along it. Shift+click fills a patch.' }), note);
+  panel.append(label, row, Object.assign(document.createElement('p'), { textContent: 'Pick a material and paint over the photo. For water, press Set direction, then drag the way it flows. Shift+click fills a patch.' }), note);
   document.body.append(panel);
   mark();
 
-  const keep = () => { undo.push(copyMap(page.scene().map)); if (undo.length > 20) undo.shift(); };
-  const done = () => { settleFlow(page.scene().map); page.view().backdrop.refreshMap(); draw(); note.textContent = ''; };
+  // keep() goes before every change, done() after it
+  const keep = () => { past.push(copyMap(page.scene().map)); if (past.length > 30) past.shift(); };
+  const same = (a, b) => ['kind', 'fx', 'fy'].every((k) => a[k].every((v, i) => v === b[k][i]));
+  const show = () => { page.view().backdrop.refreshMap(); draw(); buttons(); };
+  const buttons = () => { undoButton.disabled = !past.length; redoButton.disabled = !future.length; };
+  const done = () => {
+    const { map } = page.scene();
+    settleFlow(map);
+    note.textContent = '';
+    if (past.length && same(past.at(-1), map)) { past.pop(); draw(); return; }   // nothing changed
+    future = [];
+    show();
+  };
+  function step(from, to) {
+    if (!from.length || last || dragged) return;
+    const { map } = page.scene();
+    to.push(copyMap(map));
+    Object.assign(map, from.pop());
+    note.textContent = '';
+    show();
+  }
+  buttons();
 
   function draw() {
     tint.hidden = !showing;
@@ -116,24 +143,24 @@ export function makeEditor(page) {
     }
   }
 
-  let last = null, from = null;
+  
   tint.addEventListener('pointerdown', (e) => {
     if (!open || e.button) return;
     e.preventDefault();
     keep();
     const [x, y, k] = spot(e);
-    if (aiming) { tint.setPointerCapture(e.pointerId); from = [x, y, x, y]; return; }
+    if (aiming) { tint.setPointerCapture(e.pointerId); dragged = [x, y, x, y]; return; }
     if (e.shiftKey) { fill(x, y); done(); return; }
     tint.setPointerCapture(e.pointerId);
     last = [x, y];
     stamp(x, y, size * k); draw();
   });
   tint.addEventListener('pointermove', (e) => {
-    if (from) {
+    if (dragged) {
       const [x, y, k] = spot(e), { crop } = page.view().backdrop, z = page.scene().map.w / page.scene().img.width, s = tint.width / (crop.w * z);
-      from[2] = x; from[3] = y;
+      dragged[2] = x; dragged[3] = y;
       draw();
-      const ax = (from[0] - crop.x * z) * s, ay = (from[1] - crop.y * z) * s, bx = (x - crop.x * z) * s, by = (y - crop.y * z) * s, l = Math.hypot(bx - ax, by - ay);
+      const ax = (dragged[0] - crop.x * z) * s, ay = (dragged[1] - crop.y * z) * s, bx = (x - crop.x * z) * s, by = (y - crop.y * z) * s, l = Math.hypot(bx - ax, by - ay);
       if (l > 4) arrow((ax + bx) / 2, (ay + by) / 2, [(bx - ax) / l, (by - ay) / l], l / 2);
       return;
     }
@@ -146,12 +173,12 @@ export function makeEditor(page) {
     draw();
   });
   const end = (e) => {
-    if (from) {
-      const dx = from[2] - from[0], dy = from[3] - from[1], l = Math.hypot(dx, dy);
-      const [x0, y0, x1, y1] = from, { map } = page.scene();
-      from = null;
+    if (dragged) {
+      const dx = dragged[2] - dragged[0], dy = dragged[3] - dragged[1], l = Math.hypot(dx, dy);
+      const [x0, y0, x1, y1] = dragged, { map } = page.scene();
+      dragged = null;
       // a longer drag reaches further to each side
-      if (l > 4) bendFlow(map, [x0, y0], [x1, y1], e.shiftKey ? 0 : Math.max(map.w * 0.035, l * 0.45)); else undo.pop();
+      if (l > 4) bendFlow(map, [x0, y0], [x1, y1], e.shiftKey ? 0 : Math.max(map.w * 0.035, l * 0.45));
       done();
       if (!has(page.scene().map, 'stream')) note.textContent = 'There is no flowing water in this map yet.';
       return;
@@ -165,7 +192,9 @@ export function makeEditor(page) {
     draw,
     toggleMap() { showing = !showing || open; draw(); },
     toggle() { open = !open; showing = open; panel.hidden = !open; tint.style.cursor = open ? 'crosshair' : ''; tint.style.pointerEvents = open ? 'auto' : 'none'; draw(); if (!open) page.closed(); return open; },
-    forget() { undo = []; note.textContent = ''; },
+    forget() { past = []; future = []; buttons(); note.textContent = ''; },
+    undo() { step(past, future); },
+    redo() { step(future, past); },
     get open() { return open; },
   };
   return api;

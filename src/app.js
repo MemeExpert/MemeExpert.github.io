@@ -2,15 +2,16 @@
 //   ?photo=river  open on an example from photos/scenes.json
 //   ?cell=6x8     size of the strokes' cells, in pixels
 //   ?t=0.25       freeze at a point in the loop (0 to 1)
-// Keys: X and C change the stroke width and height (with shift, down), W the
+// Keys: Ctrl+Z and Ctrl+Y undo and redo in the editor, X and C change the stroke width and height (with shift, down), W the
 // wind, B shows it without strokes, M the material map, E edits it, H hides the
 // controls.
 import { Painter } from './gl.js';
-import { StrokeLayer, readCell, cellKey } from './strokes.js';
+import { StrokeLayer, readCell, cellKey, LEAST, MOST } from './strokes.js';
 import { makeBackdrop } from './backdrop.js';
 import { listScenes, openScene, bestExposure } from './scenes.js';
 import { mapToCanvas } from './map.js';
 import { makeEditor } from './paint.js';
+import { recordLoop } from './video.js';
 
 const LOOP = 12;   // seconds
 const query = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
@@ -28,7 +29,7 @@ function say(text, stay = false) {
 let painter;
 try { painter = new Painter(canvas); } catch (e) { say(e.message, true); throw e; }
 
-let scenes = [], scene = null, view = null;
+let scenes = [], scene = null, view = null, recording = null;
 let cell = readCell(query.get('cell')), strokes = true, gust = 1, exposure = 1, whole = false;
 
 // The picture's size in its own pixels. Each covers a whole number of screen
@@ -74,12 +75,12 @@ async function open(settings) {
     editor.forget();
     build();
     showState();
-    say(settings.url ? 'If something moves that should be still, or the other way round, use Fix what moves.' : '');
+    say(settings.url ? 'Is the wrong thing moving? Fix it with Edit flow.' : '');
   } catch (e) { console.error(e); if (mine === asked) say(e.message); }
 }
 
 function openFile(file) {
-  if (!file) return;
+  if (!file || recording) return;
   if (file.type && !file.type.startsWith('image/')) { say('That file is not a photo.'); return; }
   const url = URL.createObjectURL(file), name = file.name.replace(/\.[^.]+$/, '') || 'photo';
   let id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'photo';
@@ -112,7 +113,7 @@ const started = performance.now();
 const now = () => page.t ?? (Math.max(0, performance.now() - started) / 1000 / LOOP) % 1;
 function frame() {
   gust += (Number($('wind').value) / 100 - gust) * 0.03;   // the wind picks up and drops gradually
-  if (view) render(now());
+  if (view && !recording) render(now());
   requestAnimationFrame(frame);
 }
 
@@ -125,11 +126,13 @@ function showExamples() {
     return b;
   }));
 }
+const steppers = document.querySelectorAll('.stepper button');
 function showState() {
-  $('wide').value = cell[0]; $('tall').value = cell[1]; $('light').value = Math.round(exposure * 100);
+  $('light').value = Math.round(exposure * 100);
   $('wideNow').value = cell[0]; $('tallNow').value = cell[1]; $('lightNow').value = $('light').value;
   $('windNow').value = $('wind').value;
-  $('fit').textContent = whole ? 'Fill the window' : 'Whole photo';
+  for (const b of steppers) { const v = cell[b.dataset.side === 'wide' ? 0 : 1] + Number(b.dataset.by); b.disabled = v < LEAST || v > MOST; }
+  $('fit').setAttribute('aria-pressed', whole); $('fill').setAttribute('aria-pressed', !whole);
   $('compare').setAttribute('aria-pressed', !strokes);
   for (const b of $('examples').children) b.setAttribute('aria-pressed', b.dataset.id === scene?.settings.id);
 }
@@ -137,7 +140,7 @@ let later = 0;
 function resizeStrokes(next) {
   cell = next;
   showState();
-  // a new size means new shaders, so when a slider is dragged do it once a frame
+  // a new size means new shaders, so do it at most once a frame
   if (view && !later) later = requestAnimationFrame(() => { later = 0; view.layer.free(); view.layer = new StrokeLayer(painter, view.w, view.h, { cell }); });
 }
 function hideControls(hide) { $('controls').hidden = hide; $('show').hidden = !hide; }
@@ -150,11 +153,12 @@ function edit() {
 }
 
 $('file').onchange = (e) => { openFile(e.target.files[0]); e.target.value = ''; };
-$('wide').oninput = (e) => resizeStrokes([Number(e.target.value), cell[1]]);
-$('tall').oninput = (e) => resizeStrokes([cell[0], Number(e.target.value)]);
+for (const b of steppers) b.onclick = () => { const by = Number(b.dataset.by); resizeStrokes(b.dataset.side === 'wide' ? [cell[0] + by, cell[1]] : [cell[0], cell[1] + by]); };
 $('light').oninput = (e) => { exposure = Number(e.target.value) / 100; showState(); };
 $('wind').oninput = showState;
-$('fit').onclick = () => { if (!scene) return; whole = !whole; build(); showState(); };
+const setWhole = (v) => { if (!scene || whole === v) return; whole = v; build(); showState(); };
+$('fit').onclick = () => setWhole(true);
+$('fill').onclick = () => setWhole(false);
 $('compare').onclick = () => { strokes = !strokes; showState(); };
 $('edit').onclick = edit;
 $('hide').onclick = () => { hideControls(true); $('show').focus(); };
@@ -163,16 +167,42 @@ $('picture').onclick = () => {
   if (!view) return;
   render(now());   // the canvas can only be read straight after drawing
   canvas.toBlob((blob) => {
-    if (!blob) { say('The picture could not be saved.'); return; }
-    const url = URL.createObjectURL(blob);
-    Object.assign(document.createElement('a'), { href: url, download: `${scene.settings.id}-strokes.png` }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    if (blob) download(blob, 'png'); else say('The image could not be saved.');
   });
+};
+function download(blob, ending) {
+  const url = URL.createObjectURL(blob);
+  Object.assign(document.createElement('a'), { href: url, download: `${scene.settings.id}-strokes.${ending}` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+$('cancel').onclick = () => recording?.abort();
+$('video').onclick = async () => {
+  if (!view || recording) return;
+  recording = new AbortController();
+  gust = Number($('wind').value) / 100;   // no wind still picking up, or the ends would not meet
+  $('controls').inert = true; $('busy').hidden = false; $('cancel').focus();
+  const progress = (share) => { $('bar').value = share; $('done').value = `${Math.floor(share * 100)}%`; };
+  progress(0);
+  try {
+    const { blob, type } = await recordLoop(painter, render, LOOP, { progress, signal: recording.signal });
+    download(blob, type);
+    say(`Saved a ${LOOP} second loop.`);
+  } catch (e) { if (e.name !== 'AbortError') { console.error(e); say(`The video could not be saved. ${e.message}`); } }
+  recording = null;
+  $('controls').inert = false; $('busy').hidden = true; $('video').focus();
+  if (resized) { resized = false; build(); }
 };
 
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || !view) return;
-  const size = cellKey(cell, e), k = e.key.toLowerCase();
+  if (!view || recording) return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && editor.open && (k === 'z' || k === 'y')) {
+    e.preventDefault();
+    if (k === 'y' || e.shiftKey) editor.redo(); else editor.undo();
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const size = cellKey(cell, e);
   if (size) resizeStrokes(size);
   if (k === 'b') $('compare').click();
   if (k === 'e') edit();
@@ -186,8 +216,8 @@ addEventListener('dragenter', (e) => { e.preventDefault(); over++; $('drop').hid
 addEventListener('dragleave', () => { if (--over <= 0) { over = 0; $('drop').hidden = true; } });
 addEventListener('dragover', (e) => e.preventDefault());
 addEventListener('drop', (e) => { e.preventDefault(); over = 0; $('drop').hidden = true; openFile(e.dataTransfer.files[0]); });
-let timer;
-addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { if (scene) build(); }, 200); });
+let timer, resized = false;
+addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { if (recording) resized = true; else if (scene) build(); }, 200); });
 
 showState();
 requestAnimationFrame(frame);

@@ -15,7 +15,8 @@ Everything has a button or slider. These are shortcuts.
 | X, C | Wider, taller strokes (with Shift: narrower, shorter) |
 | W | Wind |
 | B | With or without strokes |
-| E | Fix what moves |
+| E | Edit flow |
+| Ctrl+Z, Ctrl+Y | Undo and redo, while editing |
 | M | Show what everything is taken for |
 | H | Hide the controls |
 
@@ -23,11 +24,11 @@ Everything has a button or slider. These are shortcuts.
 
 ## Scenes and materials
 
-A scene is a photo plus a material map that says what each part is made of: flowing water, open water, grass, close-up grass, leaves, sky, or still. Each material's motion is written once, in `src/materials.js`, and works in every scene.
+A scene is a photo plus a material map that says what each part is made of: flowing water, open water, tall grass, blades of grass, leaves, sky, or still. Each material's motion is written once, in `src/materials.js`, and works in every scene.
 
-A photo you open gets a first guess at its map. Press Fix what moves to correct it with the brush. Shift+click fills a patch. When run with `npm start`, the editor also has a Save button, which adds the photo and its map to the examples in `photos/`.
+A photo you open gets a first guess at its map. Press Edit flow to correct it with the brush. Shift+click fills a patch. When run with `npm start`, the editor also has a Save button, which adds the photo and its map to the examples in `photos/`.
 
-Arrows show which way the water runs, guessed from its banks and streaks. To correct it, press Bend flow and drag along the water: nearby water turns that way and blends into the rest. Shift+drag turns all of it.
+Arrows show which way the water runs, guessed from its banks and streaks. To correct it, press Set direction and drag along the water: nearby water turns that way and blends into the rest. Shift+drag turns all of it.
 
 ## Files
 
@@ -39,6 +40,7 @@ Arrows show which way the water runs, guessed from its banks and streaks. To cor
 - `src/map.js`, `src/guess.js`, `src/paint.js`: the material map, the first guess at it, and the editor.
 - `src/flow.js`: which way flowing water runs.
 - `src/app.js`, `src/scenes.js`: the page and its controls, and loading photos.
+- `src/video.js`, `src/mp4.js`: saving a loop as a video.
 - `src/backdrop.js`: a moving photo, ready for the strokes.
 - `src/blades.js`: finds the separate blades in a close-up of grass.
 - `publish.mjs`: copies the committed site into its GitHub Pages repo, stamped with a version.

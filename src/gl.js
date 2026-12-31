@@ -70,6 +70,13 @@ export class Painter {
   // Show a scene's colour as it is.
   show(texture) { this.draw(this.showProgram, null, { tScene: texture }); }
 
+  // Copies what was just drawn on the canvas into `pixels`, bottom row first.
+  read(pixels) {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, this.canvas.width, this.canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  }
+
   texture(smooth, wrap = this.gl.CLAMP_TO_EDGE) {
     const gl = this.gl, t = gl.createTexture(), filter = smooth ? gl.LINEAR : gl.NEAREST;
     gl.bindTexture(gl.TEXTURE_2D, t);

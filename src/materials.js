@@ -45,7 +45,7 @@ export const MATERIALS = [
     run = runs(to);
     turn = clamp(slope * 0.05 * rough, -0.7, 0.7) * edge;` },
 
-  { id: 'grass', name: 'Grass', tint: '#8fe03a', move: /* glsl */`
+  { id: 'grass', name: 'Tall grass', tint: '#8fe03a', move: /* glsl */`
     // patches lean and turn together as gusts cross; neighbouring blades differ
     vec2 d = along(uv, uWind), side = vec2(-uWind.y, uWind.x);
     float own = noise(vec2(dot(at, d) / 34.0, dot(at, vec2(-d.y, d.x)) / 4.0) / unit) - 0.5;
@@ -71,14 +71,14 @@ export const MATERIALS = [
     run = vec2(cos(lean), sin(lean)) * (mine < 0.45 ? 1.0 : 0.0);   // the rest are dots
     turn = 0.5 * rock * edge;` },
 
-  { id: 'cloud', name: 'Sky and cloud', tint: '#e8eef8', move: /* glsl */`
+  { id: 'cloud', name: 'Sky', tint: '#e8eef8', move: /* glsl */`
     // a slow drift downwind, drawn in dots so the sky stays quiet
     float cycle = uT + 0.4 * noise(uv * 2.0), a = fract(cycle), b = fract(cycle + 0.5);
     vec2 drift = vec2(uWind.x < 0.0 ? -1.0 : 1.0, 0.0) * 90.0 * unit * edge * min(uGust, 1.5);
     light = mix(photo(from(uv, drift * (a - 0.5))), photo(from(uv, drift * (b - 0.5))), abs(a * 2.0 - 1.0));
     run = vec2(0.0);` },
 
-  { id: 'blades', name: 'Close-up grass', tint: '#e3f04a', move: /* glsl */`
+  { id: 'blades', name: 'Blades of grass', tint: '#e3f04a', move: /* glsl */`
     // Every blade found in the photo (see blades.js) bends from its own root and
     // passes in front of or behind its neighbours. Which blade is here now? Ask
     // the ones that rest nearby whether they have moved over this spot, and keep
