@@ -1,7 +1,6 @@
 // The shader that sets a still photo moving, built from the materials' own code.
 import { OUTPUT, NOISE, WIND } from './glsl.js';
 import { MATERIALS } from './materials.js';
-import { WEATHER_GLSL } from './weather.js';
 
 const MOTION = /* glsl */`
   ${OUTPUT} ${NOISE} ${WIND}
@@ -56,8 +55,6 @@ const MOTION = /* glsl */`
     return vec3(side * bend * pow(b.r, 1.6) * b.b * 0.5 * uRes.y * 0.17 * edge, bend);
   }
 
-  ${WEATHER_GLSL}
-
   void main() {
     vec2 uv = gl_FragCoord.xy / uRes, at = gl_FragCoord.xy, here = what(uv);
     int kind = int(here.x * 255.0 + 0.5);
@@ -69,8 +66,6 @@ const MOTION = /* glsl */`
       vec2 air = wind(q, uT) * uGust;
       ${MATERIALS.map((m, i) => (m.move ? `if (kind == ${i}) {${m.move}\n      }` : '')).filter(Boolean).join(' else ')}
     }
-    if (uWeather == 1) rain(at, unit, light, run, turn);
-    else if (uWeather == 2) snow(at, unit, light, run, turn);
     writeScene(light * uExposure, 0.5 * atan(run.y, run.x + 1e-6) + turn, smoothstep(0.03, 0.25, length(run)));
   }`;
 

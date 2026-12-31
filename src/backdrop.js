@@ -2,10 +2,11 @@
 import { findDirection } from './direction.js';
 import { findBlades } from './blades.js';
 import { motionProgram } from './motion.js';
+import { weatherProgram } from './weather.js';
 import { mapTextures, horizonOf, has } from './map.js';
 
-// Returns { w, h, scene, crop, draw(t, air), refreshMap(), free() }. draw fills
-// `scene` with the photo as it looks at point t of its loop (0 to 1), for the
+// Returns { w, h, scene, crop, draw(t, air), refreshMap(), free() }. After draw,
+// `scene` holds the photo as it looks at point t of its loop (0 to 1), for the
 // stroke layer to read. In `air`: gust is the wind's strength (1 = a fresh breeze),
 // exposure is brightness (below 1 keeps strokes visible in white water and sky),
 // weather is a place in WEATHER, and grain the width of a stroke's cell.
@@ -29,7 +30,8 @@ export function makeBackdrop(painter, { settings, img, map }, w, h) {
     // where this crop lies in the whole photo, with y up
     uMapAt: [crop.x / img.width, 1 - (crop.y + crop.h) / img.height], uMapSize: [crop.w / img.width, crop.h / img.height],
   };
-  let blades = null;
+  let blades = null, wet = null, shown = scene;   // wet: the scene with weather over it
+  const falls = [];
   const refreshMap = (now = map) => {
     painter.free(inputs.tMap, inputs.tCurrent);
     Object.assign(inputs, mapTextures(painter, now));
@@ -43,8 +45,17 @@ export function makeBackdrop(painter, { settings, img, map }, w, h) {
   };
   refreshMap();
   return {
-    w, h, scene, crop, refreshMap,
-    draw(t, { gust = 1, exposure = 1, weather = 0, grain = 5 } = {}) { painter.draw(program, scene, { ...inputs, uT: t, uGust: gust, uExposure: exposure, uWeather: weather, uGrain: grain }); },
-    free() { painter.free(scene, program, inputs.tPhoto, inputs.tRuns, inputs.tBlades, inputs.tMap, inputs.tCurrent); },
+    w, h, crop, refreshMap,
+    get scene() { return shown; },
+    draw(t, { gust = 1, exposure = 1, weather = 0, grain = 5 } = {}) {
+      const now = { ...inputs, uT: t, uGust: gust, uExposure: exposure, uGrain: grain };
+      painter.draw(program, shown = scene, now);
+      if (!weather) return;
+      wet ??= painter.sceneTarget(w, h);
+      falls[weather] ??= weatherProgram(painter, weather);
+      painter.draw(falls[weather], wet, { ...now, tColor: scene.textures[0], tDirection: scene.textures[1] });
+      shown = wet;
+    },
+    free() { painter.free(scene, wet, program, ...falls, inputs.tPhoto, inputs.tRuns, inputs.tBlades, inputs.tMap, inputs.tCurrent); },
   };
 }
