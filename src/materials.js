@@ -62,16 +62,16 @@ export const MATERIALS = [
     light += light * vec3(0.38, 0.30, 0.25) * air.y * edge;` },
 
   { id: 'leaves', name: 'Leaves', tint: '#12a066', move: /* glsl */`
-    // small clumps that each rustle in their own time, more when a gust passes;
+    // Small clumps that mostly rest, and rustle in their own time as a gust passes;
     // every clump points its own way, so a bush never looks as if it flows
     vec2 grid = at / (11.0 * unit) + 0.9 * vec2(noise(at / (23.0 * unit)), noise(at / (23.0 * unit) + 40.0));
-    float mine = hash(floor(grid)), lively = (0.35 + 0.9 * air.y) * uGust;
-    float rock = sin(TAU * ((3.0 + floor(mine * 5.0)) * uT + mine * 9.0)) * lively;
+    float mine = hash(floor(grid)), lively = (0.10 + 0.9 * air.y) * uGust;
+    float rock = sin(TAU * ((3.0 + floor(mine * 3.0)) * uT + mine * 9.0)) * lively;
     float lean = hash(floor(grid) + 71.0) * 6.2832;
-    vec2 to = from(uv, (vec2(cos(lean), sin(lean)) * rock * 3.2 + uWind * air.x * 4.0) * unit * edge);
-    light = photo(to) * (1.0 + 0.30 * rock * edge);
+    vec2 to = from(uv, (vec2(cos(lean), sin(lean)) * rock * 2.4 + uWind * air.x * 2.5) * unit * edge);
+    light = photo(to) * (1.0 + 0.14 * rock * edge);
     run = vec2(cos(lean), sin(lean)) * (mine < 0.45 ? 1.0 : 0.0);   // the rest are dots
-    turn = 0.5 * rock * edge;` },
+    turn = 0.35 * rock * edge;` },
 
   { id: 'cloud', name: 'Sky', tint: '#e8eef8', move: /* glsl */`
     // a slow drift downwind, drawn in dots so the sky stays quiet
