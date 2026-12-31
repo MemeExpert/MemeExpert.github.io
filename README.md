@@ -15,18 +15,18 @@ Everything has a button or slider. These are shortcuts.
 | X, C | Wider, taller strokes (with Shift: narrower, shorter) |
 | W | Wind |
 | B | With or without strokes |
-| E | Edit flow |
+| E | Edit flow (Esc when done) |
 | Ctrl+Z, Ctrl+Y | Undo and redo, while editing |
 | M | Show what everything is taken for |
 | H | Hide the controls |
 
-`?cell=6x8` in the address sets the stroke size to start at, `?photo=ocean` the example, and `?weather=snow` or `rain` the weather.
+`?cell=6x8` in the address sets the stroke size to start at, and `?photo=ocean` the example.
 
 ## Scenes and materials
 
 A scene is a photo plus a material map that says what each part is made of: flowing water, open water, tall grass, blades of grass, leaves, sky, or still. Each material's motion is written once, in `src/materials.js`, and works in every scene.
 
-When you open a photo, a small image-recognition model works out what is in it, in your browser. It is a 7 MB download, fetched the first time you pick a photo. If it can't be had, colour rules stand in. Press Edit flow to correct it with the brush. Shift+click fills a patch. When run with `npm start`, the editor also has a Save button, which adds the photo and its map to the examples in `photos/`.
+When you open a photo, a small image-recognition model works out what is in it, in your browser. It is a 7 MB download, fetched the first time you pick a photo. If it can't be had, colour rules stand in. Rain or snow that shows clearly in the photo is lifted off it and set falling. Press Edit flow to correct any of this. Shift+click fills a patch. When run with `npm start`, the editor also has a Save button, which adds the photo and its map to the examples in `photos/`.
 
 Arrows show which way the water runs, guessed from its banks and streaks. To correct it, press Set direction and drag along the water: nearby water turns that way and blends into the rest. Shift+drag turns all of it.
 
@@ -42,7 +42,7 @@ Arrows show which way the water runs, guessed from its banks and streaks. To cor
 - `src/map.js`, `src/paint.js`: the material map and its editor.
 - `src/flow.js`: which way flowing water runs.
 - `src/app.js`, `src/scenes.js`: the page and its controls, and loading photos.
-- `src/weather.js`: rain and snow.
+- `src/falling.js`: finding rain and snow in a photo, and letting it fall.
 - `src/video.js`, `src/mp4.js`: saving a looping video.
 - `src/backdrop.js`: a moving photo, ready for the strokes.
 - `src/blades.js`: finds the separate blades in a close-up of grass.

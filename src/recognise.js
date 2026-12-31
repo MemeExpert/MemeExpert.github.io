@@ -2,6 +2,7 @@
 // recogniser/README.md). It runs in the browser: the photo goes nowhere.
 import { soften } from './direction.js';
 import { emptyMap } from './map.js';
+import { isFalling, withoutFalling } from './falling.js';
 import { material } from './materials.js';
 import { guessFlow } from './flow.js';
 import { guessMap, facts, groups, tidy, isOpen } from './guess.js';
@@ -117,7 +118,12 @@ function mapFromLabels(img, labels) {
 
 // The material map for a photo: from the model, or from colour alone if the
 // model can't be had, or not within `patience` milliseconds.
-export async function detectMap(img, patience = 25000) {
+export async function detectMap(img, patience) {
+  const falls = isFalling(img), found = await sortOut(falls ? withoutFalling(img) : img, patience);
+  found.map.falls = falls;
+  return found;
+}
+async function sortOut(img, patience = 25000) {
   try {
     const late = new Promise((_, fail) => { setTimeout(() => fail(new Error('The recogniser is taking too long.')), patience); });
     await Promise.race([loadModel(), late]);

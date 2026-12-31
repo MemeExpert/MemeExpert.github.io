@@ -42,6 +42,8 @@ export function makeEditor(page) {
   undoButton.title = 'Ctrl+Z'; redoButton.title = 'Ctrl+Y';
   const row = document.createElement('div');
   row.className = 'pair';
+  const fallButton = tool('Falling rain or snow', () => { keep(); const { map } = page.scene(); map.falls = !map.falls; done(); });
+  fallButton.className = 'wide';
   const finish = tool('Done', () => { api.toggle(); });
   finish.className = 'wide';
   row.append(
@@ -54,8 +56,8 @@ export function makeEditor(page) {
       if (page.scene() !== scene) return;   // another photo was opened meanwhile
       keep(); Object.assign(scene.map, map); done();
     }),
-    tool('Clear all', () => { keep(); const { map } = page.scene(); map.kind.fill(0); map.fx.fill(0); map.fy.fill(0); done(); }),
-    undoButton, redoButton,
+    tool('Clear all', () => { keep(); const { map } = page.scene(); map.kind.fill(0); map.fx.fill(0); map.fy.fill(0); map.falls = false; done(); }),
+    fallButton, undoButton, redoButton,
     ...(page.save ? [Object.assign(tool('Save to project', async () => { note.textContent = 'Saving'; try { note.textContent = await page.save(); } catch (e) { note.textContent = e.message; } }), { className: 'wide' })] : []),
     finish,
   );
@@ -65,9 +67,9 @@ export function makeEditor(page) {
 
   // keep() goes before every change, done() after it
   const keep = () => { past.push(copyMap(page.scene().map)); if (past.length > 30) past.shift(); };
-  const same = (a, b) => ['kind', 'fx', 'fy'].every((k) => a[k].every((v, i) => v === b[k][i]));
+  const same = (a, b) => a.falls === b.falls && ['kind', 'fx', 'fy'].every((k) => a[k].every((v, i) => v === b[k][i]));
   const show = () => { page.view().backdrop.refreshMap(); draw(); buttons(); };
-  const buttons = () => { undoButton.disabled = !past.length; redoButton.disabled = !future.length; };
+  const buttons = () => { undoButton.disabled = !past.length; redoButton.disabled = !future.length; fallButton.setAttribute('aria-pressed', Boolean(page.scene()?.map.falls)); };
   const done = () => {
     const { map } = page.scene();
     settleFlow(map);

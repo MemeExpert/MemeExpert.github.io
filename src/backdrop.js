@@ -2,14 +2,14 @@
 import { findDirection } from './direction.js';
 import { findBlades } from './blades.js';
 import { motionProgram } from './motion.js';
-import { weatherProgram } from './weather.js';
+import { liftFalling, fallingProgram, fallingInputs } from './falling.js';
 import { mapTextures, horizonOf, has } from './map.js';
 
 // Returns { w, h, scene, crop, draw(t, air), refreshMap(), free() }. After draw,
 // `scene` holds the photo as it looks at point t of its loop (0 to 1), for the
 // stroke layer to read. In `air`: gust is the wind's strength (1 = a fresh breeze),
 // exposure is brightness (below 1 keeps strokes visible in white water and sky),
-// weather is a place in WEATHER, and grain the width of a stroke's cell.
+// and grain is the width of a stroke's cell.
 export function makeBackdrop(painter, { settings, img, map }, w, h) {
   // the largest piece of the photo with this shape
   const zoom = Math.min(img.width / w, img.height / h) / (settings.zoom ?? 1), [fx, fy] = settings.focus || [0.5, 0.5];
@@ -24,15 +24,25 @@ export function makeBackdrop(painter, { settings, img, map }, w, h) {
 
   const scene = painter.sceneTarget(w, h), program = motionProgram(painter), wind = ((settings.wind ?? 20) * Math.PI) / 180;
   const inputs = {
-    tPhoto: painter.fromImage(picture, { photo: true }), tRuns: findDirection(painter, picture).texture,
+    tPhoto: null, tRuns: null,
     tBlades: null, tMap: null, tCurrent: null,
     uRes: [w, h], uWind: [Math.cos(wind), Math.sin(wind)], 
     // where this crop lies in the whole photo, with y up
     uMapAt: [crop.x / img.width, 1 - (crop.y + crop.h) / img.height], uMapSize: [crop.w / img.width, crop.h / img.height],
   };
-  let blades = null, wet = null, shown = scene;   // wet: the scene with weather over it
-  const falls = [];
+  let blades = null, falling = null, tFalling = null, front = null, fallProgram = null, shown = scene;   // front: the scene with rain or snow before it
+  // the photo, without its rain or snow if that is to fall
+  const setPhoto = (falls) => {
+    painter.free(inputs.tPhoto, inputs.tRuns);
+    falling = falls ? liftFalling(picture, (w * img.width) / (crop.w * map.w)) : null;
+    painter.free(tFalling);
+    tFalling = falling && painter.fromBytes(falling.w, falling.h, falling.specks, { smooth: true });
+    const photo = falling ? falling.clean : picture;
+    inputs.tPhoto = painter.fromImage(photo, { photo: true });
+    inputs.tRuns = findDirection(painter, photo).texture;
+  };
   const refreshMap = (now = map) => {
+    if (!inputs.tPhoto || now.falls !== Boolean(falling)) setPhoto(now.falls);
     painter.free(inputs.tMap, inputs.tCurrent);
     Object.assign(inputs, mapTextures(painter, now));
     // Water that reaches the top of the photo is seen from above, with no far
@@ -47,15 +57,15 @@ export function makeBackdrop(painter, { settings, img, map }, w, h) {
   return {
     w, h, crop, refreshMap,
     get scene() { return shown; },
-    draw(t, { gust = 1, exposure = 1, weather = 0, grain = 5 } = {}) {
-      const now = { ...inputs, uT: t, uGust: gust, uExposure: exposure, uGrain: grain };
+    draw(t, { gust = 1, exposure = 1, grain = 5 } = {}) {
+      const now = { ...inputs, uT: t, uGust: gust, uExposure: exposure };
       painter.draw(program, shown = scene, now);
-      if (!weather) return;
-      wet ??= painter.sceneTarget(w, h);
-      falls[weather] ??= weatherProgram(painter, weather);
-      painter.draw(falls[weather], wet, { ...now, tColor: scene.textures[0], tDirection: scene.textures[1] });
-      shown = wet;
+      if (!falling) return;
+      front ??= painter.sceneTarget(w, h);
+      fallProgram ??= fallingProgram(painter);
+      painter.draw(fallProgram, front, { ...now, ...fallingInputs(falling), tFalling, uGrain: grain, tColor: scene.textures[0], tDirection: scene.textures[1] });
+      shown = front;
     },
-    free() { painter.free(scene, wet, program, ...falls, inputs.tPhoto, inputs.tRuns, inputs.tBlades, inputs.tMap, inputs.tCurrent); },
+    free() { painter.free(scene, front, program, fallProgram, tFalling, inputs.tPhoto, inputs.tRuns, inputs.tBlades, inputs.tMap, inputs.tCurrent); },
   };
 }

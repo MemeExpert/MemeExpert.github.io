@@ -1,7 +1,8 @@
 // A material map: for every spot in a photo, which material is there (its place
-// in MATERIALS) and, for flowing water, which way it was painted to flow.
+// in MATERIALS) and, for flowing water, which way it was painted to flow. `falls`
+// says whether there is rain or snow in the air, in front of all of it.
 //
-// Kept as a PNG beside the photo: red is the material times 20, green and blue
+// Kept as a PNG beside the photo: red is the material times 20 (plus 5 if it falls), green and blue
 // are the flow direction (128, 128 = not painted). y runs down, as in the photo.
 import { soften } from './direction.js';
 import { MATERIALS, material } from './materials.js';
@@ -12,16 +13,16 @@ const STEP = 20;
 export function emptyMap(img) {
   // tall photos get a narrower map, so that all take about as long to study
   const w = Math.round(Math.min(MAP_WIDTH, Math.sqrt((MAP_AREA * img.width) / img.height))), h = Math.max(1, Math.round((w * img.height) / img.width));
-  return { w, h, kind: new Uint8Array(w * h), fx: new Int8Array(w * h), fy: new Int8Array(w * h) };
+  return { w, h, kind: new Uint8Array(w * h), fx: new Int8Array(w * h), fy: new Int8Array(w * h), falls: false };
 }
-export const copyMap = (m) => ({ w: m.w, h: m.h, kind: m.kind.slice(), fx: m.fx.slice(), fy: m.fy.slice() });
+export const copyMap = (m) => ({ falls: m.falls, w: m.w, h: m.h, kind: m.kind.slice(), fx: m.fx.slice(), fy: m.fy.slice() });
 
 export function mapToCanvas(map) {
   const cv = document.createElement('canvas');
   cv.width = map.w; cv.height = map.h;
   const g = cv.getContext('2d'), d = g.createImageData(map.w, map.h);
   for (let i = 0; i < map.kind.length; i++) {
-    d.data[i * 4] = map.kind[i] * STEP; d.data[i * 4 + 1] = 128 + map.fx[i]; d.data[i * 4 + 2] = 128 + map.fy[i]; d.data[i * 4 + 3] = 255;
+    d.data[i * 4] = map.kind[i] * STEP + (map.falls ? 5 : 0); d.data[i * 4 + 1] = 128 + map.fx[i]; d.data[i * 4 + 2] = 128 + map.fy[i]; d.data[i * 4 + 3] = 255;
   }
   g.putImageData(d, 0, 0);
   return cv;
@@ -32,7 +33,7 @@ export function mapFromImage(img) {
   const g = cv.getContext('2d', { willReadFrequently: true });
   g.drawImage(img, 0, 0);
   const d = g.getImageData(0, 0, img.width, img.height).data, n = img.width * img.height;
-  const map = { w: img.width, h: img.height, kind: new Uint8Array(n), fx: new Int8Array(n), fy: new Int8Array(n) };
+  const map = { w: img.width, h: img.height, kind: new Uint8Array(n), fx: new Int8Array(n), fy: new Int8Array(n), falls: d[0] % STEP === 5 };
   for (let i = 0; i < n; i++) {
     const k = Math.round(d[i * 4] / STEP);
     map.kind[i] = k < MATERIALS.length ? k : 0; map.fx[i] = d[i * 4 + 1] - 128; map.fy[i] = d[i * 4 + 2] - 128;

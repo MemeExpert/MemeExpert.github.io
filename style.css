@@ -39,7 +39,8 @@ input[type="range"] { width: 100%; min-width: 0; accent-color: #7cc7f2; }
 .stepper output { text-align: center; color: inherit; font-size: 15px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }
 .wide { grid-column: 1 / -1; }
-.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.settings { display: grid; gap: 10px; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
 .tabs button[aria-expanded="true"] { background: #ffffff2e; border-color: #eef1f5; }
 .drawer { display: grid; gap: 10px; margin-top: 10px; padding-top: 12px; border-top: 1px solid #ffffff1f; }
 .drawer .small { margin: 0; }
@@ -50,7 +51,8 @@ input[type="range"] { width: 100%; min-width: 0; accent-color: #7cc7f2; }
 .switch button:last-child { border-radius: 0 5px 5px 0; border-right-width: 1px; }
 .across { grid-column: 2 / -1; }
 button:disabled { opacity: 0.45; cursor: default; }
-#show { position: fixed; z-index: 2; left: 12px; bottom: 12px; background: #0b0d10e8; }
+#show { position: fixed; z-index: 2; left: 12px; bottom: 12px; background: #0b0d10e8; opacity: 0.2; transition: opacity 0.15s; }
+#show:hover, #show:focus-visible { opacity: 1; }
 
 #message {
   position: fixed; z-index: 3; top: 12px; left: 50%; transform: translateX(-50%); margin: 0; padding: 9px 14px;

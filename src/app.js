@@ -1,11 +1,10 @@
 // The page: open a photo, see it drawn in moving strokes, and adjust it.
 //   ?photo=river  open on an example from photos/scenes.json
 //   ?cell=6x8     size of the strokes' cells, in pixels
-//   ?weather=snow start with rain or snow
 //   ?t=0.25       freeze at a point in the loop (0 to 1)
 // Keys: Ctrl+Z and Ctrl+Y undo and redo in the editor, X and C change the stroke width and height (with shift, down), W the
-// wind, B shows it without strokes, M the material map, E edits it, H hides the
-// controls.
+// wind, B shows it without strokes, M the material map, E edits it (Esc when done), H
+// hides the controls.
 import { Painter } from './gl.js';
 import { StrokeLayer, readCell, cellKey, LEAST, MOST } from './strokes.js';
 import { makeBackdrop } from './backdrop.js';
@@ -13,7 +12,6 @@ import { listScenes, openScene, bestExposure } from './scenes.js';
 import { mapToCanvas } from './map.js';
 import { makeEditor } from './paint.js';
 import { recordVideo, videoSize } from './video.js';
-import { WEATHER } from './weather.js';
 import { loadModel } from './recognise.js';
 
 const LOOP = 12;   // seconds
@@ -34,7 +32,7 @@ try { painter = new Painter(canvas); } catch (e) { say(e.message, true); throw e
 
 let scenes = [], scene = null, view = null, recording = null;
 let cell = readCell(query.get('cell')), strokes = true, gust = 1, exposure = 1, whole = false;
-let weather = Math.max(0, WEATHER.indexOf(query.get('weather'))), seconds = 6;
+let seconds = 6;
 
 // The picture's size in its own pixels. Each covers a whole number of screen
 // pixels, so strokes stay even on displays set to 125% and the like.
@@ -107,7 +105,7 @@ async function save() {
 const editor = makeEditor({ canvas, scene: () => scene, view: () => view, save: LOCAL ? save : null, closed: () => { $('controls').hidden = false; if (innerWidth <= 640) build(); } });
 
 function render(t) {
-  view.backdrop.draw(t, { gust, exposure, weather, grain: cell[0] });
+  view.backdrop.draw(t, { gust, exposure, grain: cell[0] });
   if (strokes) view.layer.render(view.backdrop.scene); else painter.show(view.backdrop.scene.textures[0]);
 }
 
@@ -137,7 +135,7 @@ function showState() {
   $('windNow').value = $('wind').value;
   for (const b of steppers) { const v = cell[b.dataset.side === 'wide' ? 0 : 1] + Number(b.dataset.by); b.disabled = v < LEAST || v > MOST; }
   $('fit').setAttribute('aria-pressed', whole); $('fill').setAttribute('aria-pressed', !whole);
-  for (const [id, now] of [['weather', weather], ['length', seconds]]) for (const b of $(id).children) b.setAttribute('aria-pressed', Number(b.dataset.value) === now);
+  for (const b of $('length').children) b.setAttribute('aria-pressed', Number(b.dataset.value) === seconds);
   // a browser without its own encoder films the canvas, which cannot blend a short video's ends
   const loops = seconds === LOOP || 'VideoEncoder' in window;
   if (view) $('weight').textContent = `About ${Math.max(1, Math.round(videoSize(canvas, seconds)))} MB.${loops ? ' It repeats without a jump.' : ''}`;
@@ -172,13 +170,11 @@ $('fit').onclick = () => setWhole(true);
 $('fill').onclick = () => setWhole(false);
 $('compare').onclick = () => { strokes = !strokes; showState(); };
 $('edit').onclick = edit;
-$('weather').onclick = (e) => { if (e.target.dataset.value) { weather = Number(e.target.dataset.value); showState(); } };
 $('length').onclick = (e) => { if (e.target.dataset.value) { seconds = Number(e.target.dataset.value); showState(); } };
-// Adjust and Save each open a drawer, one at a time
-const tabs = document.querySelectorAll('.tabs [data-opens]');
-for (const b of tabs) b.onclick = () => {
-  const open = b.getAttribute('aria-expanded') !== 'true';
-  for (const t of tabs) { const on = open && t === b; t.setAttribute('aria-expanded', on); $(t.dataset.opens).hidden = !on; }
+$('saving').onclick = () => {
+  const open = $('save').hidden;
+  $('save').hidden = !open; $('saving').setAttribute('aria-expanded', open);
+  if (open) $('save').scrollIntoView({ block: 'nearest' });
 };
 $('hide').onclick = () => { hideControls(true); $('show').focus(); };
 $('show').onclick = () => { hideControls(false); $('hide').focus(); };
@@ -221,6 +217,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (k === 'escape' && editor.open) edit();   // the same as Done
   const size = cellKey(cell, e);
   if (size) resizeStrokes(size);
   if (k === 'b') $('compare').click();
