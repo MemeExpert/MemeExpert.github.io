@@ -54,12 +54,32 @@ function mapFromLabels(img, labels) {
   for (const k of labels) share[LABELS[k]] = (share[LABELS[k]] || 0) + 1 / labels.length;
   const seen = facts(img, w, h), [stream, sea, grass, leaves] = ['stream', 'sea', 'grass', 'leaves'].map(material);
 
+  const at = (i) => LABELS[labels[Math.floor((((i / w) | 0) + 0.5) / h * SIDE) * SIDE + Math.floor(((i % w) + 0.5) / w * SIDE)]];
   const rough = new Uint8Array(n);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rough[y * w + x] = Math.max(0, material(MADE_OF[LABELS[labels[Math.floor(((y + 0.5) / h) * SIDE) * SIDE + Math.floor(((x + 0.5) / w) * SIDE)]]]));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rough[y * w + x] = Math.max(0, material(MADE_OF[at(y * w + x)]));
   const best = new Float32Array(n).fill(-1);
   for (const k of new Set(rough)) {
     const member = follow(seen.light, Float32Array.from(rough, (v) => (v === k ? 1 : 0)), w, h);
     for (let i = 0; i < n; i++) if (member[i] > best[i]) { best[i] = member[i]; kind[i] = k; }
+  }
+
+  const colours = guessMap(img, false).kind;
+
+  // The model has no word for a waterfall and calls it part of the mountain. Take
+  // one to be there where colour finds water on a rock face and its streaks run
+  // straight down, which those of snow and pale rock do not.
+  for (const s of groups(w, h, (i) => colours[i] === stream && kind[i] === 0)) {
+    if (s.list.length < n * 0.004) continue;
+    let rock = 0, c = 0, d = 0, all = 0;
+    for (const i of s.list) {
+      const x = i % w, label = at(i);
+      if (label === 'mountain' || label === 'earth') rock++;
+      if (!x || x === w - 1 || i < w || i >= n - w) continue;
+      const dx = seen.light[i + 1] - seen.light[i - 1], dy = seen.light[i + w] - seen.light[i - w];
+      c += dy * dy - dx * dx; d -= 2 * dx * dy; all += dx * dx + dy * dy;
+    }
+    // c is near -all when every streak is upright
+    if (rock > s.list.length * 0.55 && -c > all * 0.3 && Math.abs(d) < -c) for (const i of s.list) kind[i] = stream;
   }
 
   // A stream is finer than the model can see, with rocks in it and side channels
@@ -69,7 +89,7 @@ function mapFromLabels(img, labels) {
   for (let i = 0; i < n; i += 5) if (kind[i] === stream) wet.push(seen.cool(i));
   if (wet.length > n / 5 * 0.01) {
     wet.sort((a, b) => a - b);
-    const usual = wet[Math.floor(wet.length * 0.6)], by = guessMap(img, false).kind;
+    const usual = wet[Math.floor(wet.length * 0.6)], by = colours;
     const near = soften(Float32Array.from(kind, (v) => (v === stream ? 1 : 0)), w, h, Math.round(w * 0.045), 2);
     for (let i = 0; i < n; i++) {
       if (kind[i] === stream) { if (seen.cool(i) < usual - 0.055 && by[i] !== stream) kind[i] = by[i] === leaves ? leaves : 0; }
