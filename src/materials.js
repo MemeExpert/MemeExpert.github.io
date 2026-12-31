@@ -20,18 +20,20 @@ export const MATERIALS = [
 
   { id: 'stream', name: 'Flowing water', tint: '#2f9bff', move: /* glsl */`
     // carried along its own streaks; two copies, half a cycle apart, fade in and
-    // out so neither is seen to reset
+    // out so neither is seen to reset. Water that runs steeply falls faster.
     vec2 d = along(uv, current(uv));
+    float steep = smoothstep(0.75, 0.97, -d.y), reach = mix(46.0, 105.0, steep) * unit * edge;
     float cycle = 8.0 * uT + 0.6 * noise(uv * 7.0);
     float a = fract(cycle), b = fract(cycle + 0.5), blend = abs(a * 2.0 - 1.0);
-    vec2 ta = from(uv, d * (a - 0.5) * 46.0 * unit * edge), tb = from(uv, d * (b - 0.5) * 46.0 * unit * edge);
+    vec2 sa = d * (a - 0.5) * reach, sb = d * (b - 0.5) * reach;
+    vec2 ta = from(uv, sa), tb = from(uv, sb);
     light = mix(photo(ta), photo(tb), blend);
     run = mix(mix(runs(ta), runs(tb), blend), vec2(d.x * d.x - d.y * d.y, 2.0 * d.x * d.y), 0.5);
-    // chop: strokes rock and brighten as ripples pass down the current
-    vec2 s = vec2(dot(at, d), dot(at, vec2(-d.y, d.x))) / unit;
-    float ripple = sin(TAU * (s.x / 90.0 - 12.0 * uT) + 5.0 * noise(s / 40.0)) * edge;
-    turn = 0.22 * ripple;
-    light *= 1.0 + 0.16 * ripple;` },
+    // Streaks of brighter and darker water travel with it, so that even a smooth
+    // stretch is seen to move. Each cycle has its own, and they repeat with the loop.
+    float foam = mix(streaks(at - sa, d, unit, mod(floor(cycle), 8.0)), streaks(at - sb, d, unit, 20.0 + mod(floor(cycle + 0.5), 8.0)), blend) * edge;
+    turn = 0.12 * foam;
+    light *= 1.0 + mix(0.22, 0.42, steep) * foam;` },
 
   { id: 'sea', name: 'Open water', tint: '#3b4fe0', move: /* glsl */`
     // pushed about by waves rolling towards the viewer, larger as they get near

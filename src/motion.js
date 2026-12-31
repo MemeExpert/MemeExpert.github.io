@@ -31,6 +31,13 @@ const MOTION = /* glsl */`
     return w.x == what(uv).x ? mix(uv, to, w.y) : uv;
   }
 
+  // streaks drawn out along d, about -1 to 1: noise smeared a little way each side
+  float streaks(vec2 p, vec2 d, float unit, float which) {
+    float s = 0.0;
+    for (int i = -2; i <= 2; i++) s += noise((p + d * float(i) * 8.0 * unit) / (6.5 * unit) + which * 37.0);
+    return clamp((s / 5.0 - 0.5) * 4.0, -1.0, 1.0);
+  }
+
   // height of the sea's travelling waves
   float swell(vec2 q) {
     const vec2 roll = vec2(0.21, 0.98);

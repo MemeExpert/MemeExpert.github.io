@@ -13,11 +13,8 @@
     "id": "waterfall",
     "name": "waterfall",
     "short": "Waterfall",
-    "exposure": 0.85,
-    "focus": [
-      0.8,
-      0.5
-    ]
+    "exposure": 0.9,
+    "file": "cave-falls.jpg"
   },
   {
     "id": "ocean",
