@@ -4,10 +4,11 @@ import { findBlades } from './blades.js';
 import { motionProgram } from './motion.js';
 import { mapTextures, horizonOf, has } from './map.js';
 
-// Returns { w, h, scene, crop, draw(t, gust, exposure), refreshMap(), free() }. draw fills
+// Returns { w, h, scene, crop, draw(t, air), refreshMap(), free() }. draw fills
 // `scene` with the photo as it looks at point t of its loop (0 to 1), for the
-// stroke layer to read. gust is the wind's strength (1 = a fresh breeze);
-// exposure is brightness, and below 1 keeps strokes visible in white water and sky.
+// stroke layer to read. In `air`: gust is the wind's strength (1 = a fresh breeze),
+// exposure is brightness (below 1 keeps strokes visible in white water and sky),
+// weather is a place in WEATHER, and grain the width of a stroke's cell.
 export function makeBackdrop(painter, { settings, img, map }, w, h) {
   // the largest piece of the photo with this shape
   const zoom = Math.min(img.width / w, img.height / h) / (settings.zoom ?? 1), [fx, fy] = settings.focus || [0.5, 0.5];
@@ -43,7 +44,7 @@ export function makeBackdrop(painter, { settings, img, map }, w, h) {
   refreshMap();
   return {
     w, h, scene, crop, refreshMap,
-    draw(t, gust = 1, exposure = 1) { painter.draw(program, scene, { ...inputs, uT: t, uGust: gust, uExposure: exposure }); },
+    draw(t, { gust = 1, exposure = 1, weather = 0, grain = 5 } = {}) { painter.draw(program, scene, { ...inputs, uT: t, uGust: gust, uExposure: exposure, uWeather: weather, uGrain: grain }); },
     free() { painter.free(scene, program, inputs.tPhoto, inputs.tRuns, inputs.tBlades, inputs.tMap, inputs.tCurrent); },
   };
 }

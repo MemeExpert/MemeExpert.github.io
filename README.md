@@ -20,7 +20,7 @@ Everything has a button or slider. These are shortcuts.
 | M | Show what everything is taken for |
 | H | Hide the controls |
 
-`?cell=6x8` in the address sets the stroke size to start at, and `?photo=ocean` the example.
+`?cell=6x8` in the address sets the stroke size to start at, `?photo=ocean` the example, and `?weather=snow` or `rain` the weather.
 
 ## Scenes and materials
 
@@ -42,7 +42,8 @@ Arrows show which way the water runs, guessed from its banks and streaks. To cor
 - `src/map.js`, `src/paint.js`: the material map and its editor.
 - `src/flow.js`: which way flowing water runs.
 - `src/app.js`, `src/scenes.js`: the page and its controls, and loading photos.
-- `src/video.js`, `src/mp4.js`: saving a loop as a video.
+- `src/weather.js`: rain and snow.
+- `src/video.js`, `src/mp4.js`: saving a looping video.
 - `src/backdrop.js`: a moving photo, ready for the strokes.
 - `src/blades.js`: finds the separate blades in a close-up of grass.
 - `publish.mjs`: copies the committed site into its GitHub Pages repo, stamped with a version.

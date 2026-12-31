@@ -5,7 +5,16 @@
 <title>Stroke scenes: turn a photo into moving strokes</title>
 <meta name="description" content="Open a photo and see it redrawn as thousands of small strokes, with flowing water, swaying grass and drifting clouds. Free, and your photo never leaves your device.">
 <meta name="theme-color" content="#0b0d10">
-<link rel="stylesheet" href="style.css?v=3e39864">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Turn a photo into moving strokes">
+<meta property="og:description" content="Open a photo and see it redrawn as thousands of small strokes, with flowing water, swaying grass and drifting clouds.">
+<meta property="og:url" content="https://memeexpert.github.io/">
+<meta property="og:image" content="https://memeexpert.github.io/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A waterfall, half as a photo and half drawn in small strokes">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css?v=95ef98b">
 <canvas id="view" role="img" aria-label="The photo, redrawn as moving strokes"></canvas>
 
 <section id="controls" aria-label="Controls">
@@ -14,7 +23,13 @@
   <label class="main button">Upload photo<input id="file" type="file" accept="image/*"></label>
   <p class="small">Your photo never leaves your device.</p>
   <div id="examples" role="group" aria-label="Examples"></div>
-  <div class="sliders">
+  <div class="tabs">
+    <button type="button" data-opens="adjust" aria-expanded="false" aria-controls="adjust">Adjust</button>
+    <button id="edit" type="button">Edit flow</button>
+    <button type="button" data-opens="save" aria-expanded="false" aria-controls="save">Save</button>
+  </div>
+  <div id="adjust" class="drawer" hidden>
+    <div class="sliders">
     <span id="wideName">Stroke width</span>
     <div class="stepper" role="group" aria-labelledby="wideName">
       <button type="button" data-side="wide" data-by="-1" aria-label="Narrower">&minus;</button><output id="wideNow" aria-live="polite"></output><button type="button" data-side="wide" data-by="1" aria-label="Wider">+</button>
@@ -23,17 +38,29 @@
     <div class="stepper" role="group" aria-labelledby="tallName">
       <button type="button" data-side="tall" data-by="-1" aria-label="Shorter">&minus;</button><output id="tallNow" aria-live="polite"></output><button type="button" data-side="tall" data-by="1" aria-label="Taller">+</button>
     </div>
-    <label for="light">Brightness</label><input id="light" type="range" min="30" max="160"><output id="lightNow"></output>
-    <label for="wind">Wind</label><input id="wind" type="range" min="0" max="200" value="100"><output id="windNow"></output>
-  </div>
-  <div class="pair">
-    <div class="switch" role="group" aria-label="Size on screen">
-      <button id="fit" type="button">Fit</button><button id="fill" type="button">Fill</button>
+      <label for="light">Brightness</label><input id="light" type="range" min="30" max="160"><output id="lightNow"></output>
+      <label for="wind">Wind</label><input id="wind" type="range" min="0" max="200" value="100"><output id="windNow"></output>
+      <span id="weatherName">Weather</span>
+      <div class="switch across" role="group" aria-labelledby="weatherName" id="weather">
+        <button type="button" data-value="0">Clear</button><button type="button" data-value="1">Rain</button><button type="button" data-value="2">Snow</button>
+      </div>
+      <span id="sizeName">Photo</span>
+      <div class="switch across" role="group" aria-labelledby="sizeName">
+        <button id="fit" type="button">Fit</button><button id="fill" type="button">Fill</button>
+      </div>
     </div>
-    <button id="compare" type="button" aria-pressed="false">Hide strokes</button>
-    <button id="edit" type="button" class="wide">Edit flow</button>
-    <button id="picture" type="button">Save image</button>
-    <button id="video" type="button">Save video</button>
+    <button id="compare" type="button" class="whole" aria-pressed="false">Hide strokes</button>
+  </div>
+  <div id="save" class="drawer" hidden>
+    <button id="picture" type="button" class="whole">Save image</button>
+    <div class="sliders">
+      <span id="lengthName">Video length</span>
+      <div class="switch across" role="group" aria-labelledby="lengthName" id="length">
+        <button type="button" data-value="3">3 s</button><button type="button" data-value="6">6 s</button><button type="button" data-value="12">12 s</button>
+      </div>
+    </div>
+    <button id="video" type="button" class="whole">Save video</button>
+    <p class="small" id="weight"></p>
   </div>
   <p class="small"><button id="hide" type="button" class="link">Hide controls</button> <a href="https://github.com/MemeExpert/MemeExpert.github.io">Source code</a></p>
 </section>
@@ -46,6 +73,6 @@
 </div>
 <div id="drop" hidden>Drop the photo to open it</div>
 <noscript>This page needs JavaScript to draw.</noscript>
-<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=3e39864","./src/backdrop.js":"./src/backdrop.js?v=3e39864","./src/blades.js":"./src/blades.js?v=3e39864","./src/direction.js":"./src/direction.js?v=3e39864","./src/flow.js":"./src/flow.js?v=3e39864","./src/gl.js":"./src/gl.js?v=3e39864","./src/glsl.js":"./src/glsl.js?v=3e39864","./src/guess.js":"./src/guess.js?v=3e39864","./src/map.js":"./src/map.js?v=3e39864","./src/materials.js":"./src/materials.js?v=3e39864","./src/motion.js":"./src/motion.js?v=3e39864","./src/mp4.js":"./src/mp4.js?v=3e39864","./src/paint.js":"./src/paint.js?v=3e39864","./src/recognise.js":"./src/recognise.js?v=3e39864","./src/scenes.js":"./src/scenes.js?v=3e39864","./src/strokes.js":"./src/strokes.js?v=3e39864","./src/video.js":"./src/video.js?v=3e39864"}}</script>
-<script type="module" src="src/app.js?v=3e39864"></script>
+<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=95ef98b","./src/backdrop.js":"./src/backdrop.js?v=95ef98b","./src/blades.js":"./src/blades.js?v=95ef98b","./src/direction.js":"./src/direction.js?v=95ef98b","./src/flow.js":"./src/flow.js?v=95ef98b","./src/gl.js":"./src/gl.js?v=95ef98b","./src/glsl.js":"./src/glsl.js?v=95ef98b","./src/guess.js":"./src/guess.js?v=95ef98b","./src/map.js":"./src/map.js?v=95ef98b","./src/materials.js":"./src/materials.js?v=95ef98b","./src/motion.js":"./src/motion.js?v=95ef98b","./src/mp4.js":"./src/mp4.js?v=95ef98b","./src/paint.js":"./src/paint.js?v=95ef98b","./src/recognise.js":"./src/recognise.js?v=95ef98b","./src/scenes.js":"./src/scenes.js?v=95ef98b","./src/strokes.js":"./src/strokes.js?v=95ef98b","./src/video.js":"./src/video.js?v=95ef98b","./src/weather.js":"./src/weather.js?v=95ef98b"}}</script>
+<script type="module" src="src/app.js?v=95ef98b"></script>
 </html>
