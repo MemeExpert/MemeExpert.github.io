@@ -18,6 +18,7 @@ export class Painter {
     canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
     canvas.addEventListener('webglcontextrestored', () => location.reload());
     this.canvas = canvas;
+    this.part = null;   // [left, bottom, right, top] as shares of the picture, or null for all of it
     gl.bindVertexArray(gl.createVertexArray());
     this.showProgram = this.program(SHOW);
   }
@@ -50,6 +51,12 @@ export class Painter {
     const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.frame : null);
     gl.viewport(0, 0, target ? target.w : this.canvas.width, target ? target.h : this.canvas.height);
+    // only the part that is on screen, if the page has said which that is
+    if (this.part) {
+      const W = target ? target.w : this.canvas.width, H = target ? target.h : this.canvas.height, [x0, y0, x1, y1] = this.part;
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(Math.floor(x0 * W), Math.floor(y0 * H), Math.ceil((x1 - x0) * W) + 1, Math.ceil((y1 - y0) * H) + 1);
+    } else gl.disable(gl.SCISSOR_TEST);
     gl.useProgram(program.p);
     let unit = 0;
     for (const { name, type, at } of program.inputs) {

@@ -51,21 +51,64 @@ function room() {
   return { w: Math.max(48, Math.floor(w)), h: Math.max(48, Math.floor(h)), each, above };
 }
 
-function build() {
-  const { w, h, each, above } = room();
+// On a small screen a photo that fills it can be dragged about. It is drawn
+// larger than the screen, and `pan` says how far the screen is into it, in CSS
+// pixels: { x, y, mostX, mostY, vx, vy }. null when there is nothing to drag.
+let pan = null, centre = null;   // centre: what the middle of the screen shows, as shares of the photo
+const between = (v, least, most) => Math.min(most, Math.max(least, v));
+
+// framed: only what the screen shows, for saving
+function build(framed = false) {
+  const screen = room(), { each, above } = screen;
+  let { w, h } = screen;
   // showing the whole photo leaves no room for an example's own zoom
-  const backdrop = makeBackdrop(painter, whole || above ? { ...scene, settings: { ...scene.settings, zoom: 1 } } : scene, w, h), old = view;
+  const settings = { ...scene.settings, ...(whole || above ? { zoom: 1 } : {}) }, { width: iw, height: ih } = scene.img;
+  pan = null;
+  if (small.matches && !whole && !above) {
+    const scale = Math.max(w / iw, h / ih) * (settings.zoom ?? 1), [fx, fy] = settings.focus || [0.5, 0.5];   // picture pixels for each of the photo's
+    const spare = (size, span, f, c) => between(c === undefined ? (size - span) * f : c * size - span / 2, 0, size - span);
+    // where the screen's corner is in the whole photo
+    const left = spare(iw * scale, w, fx, centre?.[0]), top = spare(ih * scale, h, fy, centre?.[1]);
+    let x = left, y = top;
+    if (!framed && !editor.open) {
+      // as much of the photo round that as is sensible. Movement is sized by the
+      // picture's height, so a zoomed example only slides sideways.
+      const wide = Math.floor(Math.min(iw * scale, w * 4)), tall = (settings.zoom ?? 1) > 1 ? h : Math.floor(Math.min(ih * scale, h * 4));
+      x = between(left + w / 2 - wide / 2, 0, iw * scale - wide); y = between(top + h / 2 - tall / 2, 0, ih * scale - tall);
+      if (wide - w > 8 || tall - h > 8) pan = { x: (left - x) * each, y: (top - y) * each, mostX: (wide - w) * each, mostY: (tall - h) * each, vx: 0, vy: 0, from: [x, y], scale };
+      w = wide; h = tall;
+    }
+    settings.zoom = scale * Math.min(iw / w, ih / h);
+    settings.focus = [iw * scale - w > 0.5 ? x / (iw * scale - w) : 0.5, ih * scale - h > 0.5 ? y / (ih * scale - h) : 0.5];
+  }
+  const backdrop = makeBackdrop(painter, { ...scene, settings }, w, h), old = view;
   painter.resize(w, h);
-  Object.assign(canvas.style, { width: `${w * each}px`, height: `${h * each}px`, left: `${Math.max(0, (innerWidth - w * each) / 2)}px`, top: `${Math.max(0, (innerHeight * (above ? 0.52 : 1) - h * each) / 2)}px` });
-  view = { w, h, backdrop, layer: new StrokeLayer(painter, w, h, { cell }) };
+  Object.assign(canvas.style, { width: `${w * each}px`, height: `${h * each}px`, left: `${Math.max(0, (innerWidth - w * each) / 2)}px`, top: `${Math.max(0, (innerHeight * (above ? 0.52 : 1) - h * each) / 2)}px`, touchAction: pan ? 'none' : '' });
+  slide();
+  view = { w, h, each, screen, backdrop, layer: new StrokeLayer(painter, w, h, { cell }) };
   if (old) { old.layer.free(); old.backdrop.free(); }
   editor.draw();
+}
+
+// Puts the picture where it has been dragged to, and has only what shows drawn.
+function slide() {
+  painter.part = null;
+  if (!pan) return;
+  pan.x = between(pan.x, 0, pan.mostX); pan.y = between(pan.y, 0, pan.mostY);
+  const ratio = devicePixelRatio || 1, even = (v) => `${-Math.round(v * ratio) / ratio}px`;   // on whole pixels, or strokes blur
+  canvas.style.left = even(pan.x); canvas.style.top = even(pan.y);
+  const W = pan.mostX + innerWidth, H = pan.mostY + innerHeight, MORE = 72;   // some way past the edges, which movement draws on
+  painter.part = [between((pan.x - MORE) / W, 0, 1), between(1 - (pan.y + innerHeight + MORE) / H, 0, 1), between((pan.x + innerWidth + MORE) / W, 0, 1), between(1 - (pan.y - MORE) / H, 0, 1)];
+}
+function rememberCentre() {
+  const { each, screen } = view, { from, scale } = pan;
+  centre = [(from[0] + pan.x / each + screen.w / 2) / (scene.img.width * scale), (from[1] + pan.y / each + screen.h / 2) / (scene.img.height * scale)];
 }
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
 
 // only the latest request to open something counts
-let asked = 0;
+let asked = 0, draggedOnce = false;
 async function open(settings) {
   const mine = ++asked;
   say(settings.url ? 'Working out what is in your photo' : `Opening ${settings.name}`, true);
@@ -77,9 +120,11 @@ async function open(settings) {
     whole = Boolean(settings.url);
     exposure = settings.exposure ?? bestExposure(scene.img);
     editor.forget();
+    centre = null;
     build();
     showState();
-    say(!settings.url ? '' : scene.by === 'colour' ? 'Sorted by colour only, so expect mistakes. Fix them with Edit flow.' : 'Is the wrong thing moving? Fix it with Edit flow.');
+    if (pan && !draggedOnce) say('Drag the photo to look around.');
+    else say(!settings.url ? '' : scene.by === 'colour' ? 'Sorted by colour only, so expect mistakes. Fix them with Edit flow.' : 'Is the wrong thing moving? Fix it with Edit flow.');
   } catch (e) { console.error(e); if (mine === asked) say(e.message); }
 }
 
@@ -104,7 +149,7 @@ async function save() {
   return 'Saved.';
 }
 
-const editor = makeEditor({ canvas, scene: () => scene, view: () => view, save: LOCAL ? save : null, closed: () => { $('controls').hidden = false; if (innerWidth <= 640) build(); } });
+const editor = makeEditor({ canvas, scene: () => scene, view: () => view, save: LOCAL ? save : null, closed: () => { $('controls').hidden = false; if (small.matches) build(); } });
 
 function render(t) {
   view.backdrop.draw(t, { gust, exposure, grain: cell[0] });
@@ -117,6 +162,13 @@ const started = performance.now();
 const now = () => page.t ?? (Math.max(0, performance.now() - started) / 1000 / LOOP) % 1;
 function frame() {
   gust += (Number($('wind').value) / 100 - gust) * 0.03;   // the wind picks up and drops gradually
+  if (pan && !held && (pan.vx || pan.vy)) {
+    // let go while moving, it glides to a stop
+    pan.x += pan.vx; pan.y += pan.vy;
+    pan.vx *= 0.9; pan.vy *= 0.9;
+    if (Math.hypot(pan.vx, pan.vy) < 0.2) pan.vx = pan.vy = 0;
+    slide(); rememberCentre();
+  }
   if (view && !recording) render(now());
   requestAnimationFrame(frame);
 }
@@ -139,7 +191,7 @@ function showState() {
   for (const b of steppers) { const v = cell[b.dataset.side === 'wide' ? 0 : 1] + Number(b.dataset.by); b.disabled = v < LEAST || v > MOST; }
   $('fit').setAttribute('aria-pressed', whole); $('fill').setAttribute('aria-pressed', !whole);
   for (const b of $('length').children) b.setAttribute('aria-pressed', Number(b.dataset.value) === seconds);
-  if (view) $('weight').textContent = `About ${Math.max(1, Math.round(videoSize(canvas, seconds)))} MB.`;
+  if (view) $('weight').textContent = `About ${Math.max(1, Math.round(videoSize({ width: view.screen.w, height: view.screen.h }, seconds)))} MB.`;
   $('compare').setAttribute('aria-pressed', !strokes);
   for (const b of $('examples').children) b.setAttribute('aria-pressed', b.dataset.id === scene?.settings.id);
   if (small.matches && shownId !== scene?.settings.id) {
@@ -160,7 +212,7 @@ function edit() {
   if (!view) return;
   if (editor.toggle()) {
     $('controls').hidden = true; $('show').hidden = true;
-    if (innerWidth <= 640) build();
+    if (small.matches) build();
   }
 }
 
@@ -171,7 +223,7 @@ $('file').onchange = (e) => { openFile(e.target.files[0]); e.target.value = ''; 
 for (const b of steppers) b.onclick = () => { const by = Number(b.dataset.by); resizeStrokes(b.dataset.side === 'wide' ? [cell[0] + by, cell[1]] : [cell[0], cell[1] + by]); };
 $('light').oninput = (e) => { exposure = Number(e.target.value) / 100; showState(); };
 $('wind').oninput = showState;
-const setWhole = (v) => { if (!scene || whole === v) return; whole = v; build(); showState(); };
+const setWhole = (v) => { if (!scene || whole === v) return; whole = v; build(); showState(); if (pan && !draggedOnce) say('Drag the photo to look around.'); };
 $('fit').onclick = () => setWhole(true);
 $('fill').onclick = () => setWhole(false);
 $('compare').onclick = () => { strokes = !strokes; showState(); };
@@ -190,8 +242,36 @@ $('saving').onclick = () => {
   if (open) $('save').scrollIntoView({ block: 'nearest' });
 };
 $('setting').onclick = () => { drawer('settings', !$('settings').classList.contains('open')); drawer('save', false); };
+// dragging the photo about on a small screen
+let held = null, slid = false;   // the finger doing it, and whether it has moved enough not to be a tap
+canvas.addEventListener('pointerdown', (e) => {
+  if (held || e.button) return;
+  slid = false;
+  if (!pan || recording || editor.open) return;
+  held = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp };
+  pan.vx = pan.vy = 0;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!pan || e.pointerId !== held?.id) return;
+  const dx = e.clientX - held.x, dy = e.clientY - held.y;
+  if (!slid && Math.hypot(dx, dy) < 8) return;
+  if (!slid) { slid = true; if (!draggedOnce) say(''); draggedOnce = true; }
+  const frames = Math.max(0.5, (e.timeStamp - held.at) / 16.7);
+  pan.x -= dx; pan.y -= dy;
+  pan.vx = between(-dx / frames, -35, 35); pan.vy = between(-dy / frames, -35, 35);
+  Object.assign(held, { x: e.clientX, y: e.clientY, at: e.timeStamp });
+  slide(); rememberCentre();
+});
+const letGo = (e) => {
+  if (e.pointerId !== held?.id) return;
+  if (pan && e.timeStamp - held.at > 80) pan.vx = pan.vy = 0;   // held still first
+  held = null;
+};
+canvas.addEventListener('pointerup', letGo);
+canvas.addEventListener('pointercancel', letGo);
 // on a small screen a tap on the picture clears the controls away, or brings them back
-canvas.onclick = () => { if (small.matches && !editor.open && !recording) hideControls(!$('controls').hidden); };
+canvas.onclick = () => { if (slid) return; if (small.matches && !editor.open && !recording) hideControls(!$('controls').hidden); };
 // the i shows its note on hover; a click or tap keeps it open until the next one
 const explain = (on) => $('why').setAttribute('aria-expanded', on);
 $('why').onclick = () => explain($('why').getAttribute('aria-expanded') !== 'true');
@@ -200,9 +280,12 @@ $('hide').onclick = () => { hideControls(true); $('show').focus(); };
 $('show').onclick = () => { hideControls(false); $('hide').focus(); };
 $('picture').onclick = () => {
   if (!view) return;
+  const apart = Boolean(pan);
+  if (apart) build(true);
   render(now());   // the canvas can only be read straight after drawing
   canvas.toBlob((blob) => {
     if (blob) download(blob, 'png'); else say('The image could not be saved.');
+    if (apart) build();
   });
 };
 function download(blob, ending) {
@@ -218,6 +301,8 @@ $('video').onclick = async () => {
   $('controls').inert = true; $('busy').hidden = false; $('cancel').focus();
   const progress = (share) => { $('bar').value = share; $('done').value = `${Math.floor(share * 100)}%`; };
   progress(0);
+  const apart = Boolean(pan);
+  if (apart) build(true);
   try {
     const { blob, type } = await recordVideo(painter, render, seconds, LOOP, { progress, signal: recording.signal });
     download(blob, type);
@@ -225,7 +310,7 @@ $('video').onclick = async () => {
   } catch (e) { if (e.name !== 'AbortError') { console.error(e); say(`The video could not be saved. ${e.message}`); } }
   recording = null;
   $('controls').inert = false; $('busy').hidden = true; $('video').focus();
-  if (resized) { resized = false; build(); }
+  if (resized || apart) { resized = false; build(); }
 };
 
 addEventListener('keydown', (e) => {
