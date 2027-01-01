@@ -12,11 +12,8 @@ import { mapTextures, horizonOf, has } from './map.js';
 // stroke layer to read. In `air`: gust is the wind's strength (1 = a fresh breeze),
 // exposure is brightness (below 1 keeps strokes visible in white water and sky),
 // and grain is the width of a stroke's cell.
-export function makeBackdrop(painter, { settings, img, map }, w, h) {
-  // the largest piece of the photo with this shape
-  const zoom = Math.min(img.width / w, img.height / h) / (settings.zoom ?? 1), [fx, fy] = settings.focus || [0.5, 0.5];
-  const crop = { w: w * zoom, h: h * zoom };
-  crop.x = (img.width - crop.w) * fx; crop.y = (img.height - crop.h) * fy;
+// `crop` is the piece of the photo to show, { x, y, w, h } in its own pixels.
+export function makeBackdrop(painter, { settings, img, map }, w, h, crop) {
   const picture = document.createElement('canvas');
   picture.width = w; picture.height = h;
   const g = picture.getContext('2d', { willReadFrequently: true });

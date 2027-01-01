@@ -11,6 +11,7 @@ import { makeBackdrop } from './backdrop.js';
 import { listScenes, openScene, bestExposure } from './scenes.js';
 import { mapToCanvas } from './map.js';
 import { makeEditor } from './paint.js';
+import { makeCropper } from './crop.js';
 import { recordVideo, videoSize } from './video.js';
 import { loadModel } from './recognise.js';
 import { countVisit, countVideo } from './count.js';
@@ -37,6 +38,9 @@ let scenes = [], scene = null, view = null, recording = null;
 let cell = readCell(query.get('cell')), strokes = true, gust = 1, exposure = 1, whole = false;
 let seconds = 6;   // how long a video to save; 0 is a still image
 
+// the part of the photo in use: all of it, unless it has been cropped
+const cutOf = () => scene.cut || { x: 0, y: 0, w: scene.img.width, h: scene.img.height };
+
 // The picture's size in its own pixels. Each covers a whole number of screen
 // pixels, so strokes stay even on displays set to 125% and the like.
 function room() {
@@ -46,8 +50,8 @@ function room() {
   const above = editor.open && innerWidth <= 640;
   if (above) h *= 0.52;
   if (whole || above) {
-    const k = Math.min(w / scene.img.width, h / scene.img.height);
-    w = scene.img.width * k; h = scene.img.height * k;
+    const cut = cutOf(), k = Math.min(w / cut.w, h / cut.h);
+    w = cut.w * k; h = cut.h * k;
   }
   return { w: Math.max(48, Math.floor(w)), h: Math.max(48, Math.floor(h)), each, above };
 }
@@ -67,41 +71,57 @@ function covered() {   // 14: the controls' round corners, which the picture goe
 }
 const between = (v, least, most) => Math.min(most, Math.max(least, v));
 
-// framed: only what the screen shows, for saving
-function build(framed = false) {
-  const screen = room(), { each, above } = screen;
-  let { w, h } = screen;
-  // showing the whole photo leaves no room for an example's own zoom
-  const settings = { ...scene.settings, ...(whole || above ? { zoom: 1 } : {}) }, { width: iw, height: ih } = scene.img;
+// What gets saved is the whole photo, or all of its crop, whatever the screen
+// shows. The strokes are as large in it as on screen, within limits on its longer
+// side: a small screen must not cost it detail, nor a large one make a video
+// that is hard to play.
+const SHORTEST = 960, LONGEST = 1920;
+function savedSize() {
+  const cut = cutOf(), long = Math.max(cut.w, cut.h), scale = between(view.scale, SHORTEST / long, LONGEST / long);
+  return { w: Math.max(48, Math.round(cut.w * scale)), h: Math.max(48, Math.round(cut.h * scale)) };
+}
+
+// saving: the picture as it is to be saved, whatever the screen shows
+function build(saving = false) {
+  const screen = room(), { above } = screen, cut = cutOf();
+  let { w, h, each } = screen, x = 0, y = 0, scale = 0;   // x, y: the picture's corner, in the photo as drawn at `scale`
   pan = null;
-  if (!whole && !above) {
-    const scale = Math.max(w / iw, h / ih) * (settings.zoom ?? 1), [fx, fy] = settings.focus || [0.5, 0.5];   // picture pixels for each of the photo's
+  if (saving) {
+    ({ w, h } = savedSize());
+    each *= Math.min(1, innerWidth / (w * each), innerHeight / (h * each));
+  }
+  if (saving || whole || above) {
+    scale = Math.max(w / cut.w, h / cut.h);
+    x = (cut.w * scale - w) / 2; y = (cut.h * scale - h) / 2;
+  } else {
+    // an example's own zoom is for the photo as it came
+    const zoom = scene.cut ? 1 : scene.settings.zoom ?? 1, [fx, fy] = scene.cut ? [0.5, 0.5] : scene.settings.focus || [0.5, 0.5];
+    scale = Math.max(w / cut.w, h / cut.h) * zoom;   // picture pixels for each of the photo's
+    const W = cut.w * scale, H = cut.h * scale;
     const spare = (size, span, f, c) => between(c === undefined ? (size - span) * f : c * size - span / 2, 0, size - span);
     // where the screen's corner is in the whole photo
-    const left = spare(iw * scale, w, fx, centre?.[0]), top = spare(ih * scale, h, fy, centre?.[1]);
-    let x = left, y = top;
-    if (!framed && !editor.open) {
+    const left = x = spare(W, w, fx, centre?.[0]), top = y = spare(H, h, fy, centre?.[1]);
+    if (!editor.open) {
       // as much of the photo round that as is sensible. Movement is sized by the
       // picture's height, so a zoomed example only slides sideways.
-      let wide = Math.floor(Math.min(iw * scale, w * 4)), tall = (settings.zoom ?? 1) > 1 ? h : Math.floor(Math.min(ih * scale, h * 4));
+      let wide = Math.floor(Math.min(W, w * 4)), tall = zoom > 1 ? h : Math.floor(Math.min(H, h * 4));
       // nor more than a graphics chip should be asked to hold
       const most = Math.max(1.5 * w * h, 1e7);
       if (wide * tall > most) { if (tall > h) tall = Math.max(h, Math.floor(most / wide)); else wide = Math.max(w, Math.floor(most / tall)); }
       if (!small.matches && wide - w <= 8 && tall - h <= 8) { wide = w; tall = h; }
-      x = between(left + w / 2 - wide / 2, 0, iw * scale - wide); y = between(top + h / 2 - tall / 2, 0, ih * scale - tall);
+      x = between(left + w / 2 - wide / 2, 0, W - wide); y = between(top + h / 2 - tall / 2, 0, H - tall);
       if (small.matches || wide > w || tall > h) pan = { x: (left - x) * each, y: (top - y) * each, mostX: (wide - w) * each, mostY: (tall - h) * each, vx: 0, vy: 0, from: [x, y], scale };
       if (pan?.mostX > 1) share[0] = pan.x / pan.mostX;
       if (pan?.mostY > 1) share[1] = pan.y / pan.mostY;
       w = wide; h = tall;
     }
-    settings.zoom = scale * Math.min(iw / w, ih / h);
-    settings.focus = [iw * scale - w > 0.5 ? x / (iw * scale - w) : 0.5, ih * scale - h > 0.5 ? y / (ih * scale - h) : 0.5];
   }
-  const backdrop = makeBackdrop(painter, { ...scene, settings }, w, h), old = view;
+  const crop = { x: cut.x + x / scale, y: cut.y + y / scale, w: w / scale, h: h / scale };
+  const backdrop = makeBackdrop(painter, scene, w, h, crop), old = view;
   painter.resize(w, h);
   Object.assign(canvas.style, { width: `${w * each}px`, height: `${h * each}px`, touchAction: pan ? 'none' : '', cursor: pan ? 'grab' : '' });
   cover = covered();
-  view = { w, h, each, screen, backdrop, layer: new StrokeLayer(painter, w, h, { cell }) };
+  view = { w, h, each, scale, screen, backdrop, layer: new StrokeLayer(painter, w, h, { cell }) };
   slide();
   if (old) { old.layer.free(); old.backdrop.free(); }
   editor.draw();
@@ -130,10 +150,10 @@ function slide(moved = false) {
   const W = pan.mostX + innerWidth, H = pan.mostY + innerHeight, MORE = 72;   // some way past the edges, which movement draws on
   painter.part = [between((pan.x - MORE) / W, 0, 1), between(1 - (pan.y + innerHeight + MORE) / H, 0, 1), between((pan.x + innerWidth + MORE) / W, 0, 1), between(1 - (pan.y - MORE) / H, 0, 1)];
 }
-// as it is with the controls away, which is also what gets saved
+// as it is with the controls away
 function rememberCentre() {
   const { each, screen } = view, { from, scale } = pan;
-  centre = [(from[0] + share[0] * pan.mostX / each + screen.w / 2) / (scene.img.width * scale), (from[1] + share[1] * pan.mostY / each + screen.h / 2) / (scene.img.height * scale)];
+  centre = [(from[0] + share[0] * pan.mostX / each + screen.w / 2) / (cutOf().w * scale), (from[1] + share[1] * pan.mostY / each + screen.h / 2) / (cutOf().h * scale)];
 }
 // when the controls open, close or change height, the picture follows
 function follow() {
@@ -171,7 +191,7 @@ async function open(settings) {
 }
 
 function openFile(file) {
-  if (!file || recording || ready) return;
+  if (!file || recording || ready || cropper.open) return;
   if (file.type && !file.type.startsWith('image/')) { say('That file is not a photo.'); return; }
   const url = URL.createObjectURL(file), name = file.name.replace(/\.[^.]+$/, '') || 'photo';
   let id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'photo';
@@ -193,6 +213,18 @@ async function save() {
 
 const editor = makeEditor({ canvas, scene: () => scene, view: () => view, save: LOCAL ? save : null, closed: () => { $('controls').hidden = false; if (small.matches || !whole) build(); } });
 
+const cropper = makeCropper({
+  scene: () => scene,
+  closed(cut) {
+    hideControls(false);
+    if (cut === undefined) { build(); return; }
+    // show all of the crop, and not what would fill the screen
+    scene.cut = cut; whole = Boolean(cut) || whole; centre = null; share = [0.5, 0.5];
+    build(); showState();
+  },
+});
+$('crop-open').onclick = $('crop-too').onclick = () => { if (!view) return; $('controls').hidden = true; cropper.show(); };
+
 function render(t) {
   view.backdrop.draw(t, { gust, exposure, grain: cell[0] });
   if (strokes) view.layer.render(view.backdrop.scene); else painter.show(view.backdrop.scene.textures[0]);
@@ -211,8 +243,7 @@ function frame() {
     if (Math.hypot(pan.vx, pan.vy) < 0.2) pan.vx = pan.vy = 0;
     slide(true); rememberCentre();
   }
-  if (view && !recording) follow();
-  if (view && !recording) render(now());
+  if (view && !recording && !cropper.open) { follow(); render(now()); }
   requestAnimationFrame(frame);
 }
 
@@ -236,7 +267,10 @@ function showState() {
   for (const b of steppers) { const v = cell[b.dataset.side === 'wide' ? 0 : 1] + Number(b.dataset.by); b.disabled = v < LEAST || v > MOST; }
   $('fit').setAttribute('aria-pressed', whole); $('fill').setAttribute('aria-pressed', !whole);
   for (const b of $('length').children) b.setAttribute('aria-pressed', Number(b.dataset.value) === seconds);
-  if (view) $('weight').textContent = !seconds ? 'A still picture, without the movement.' : `About ${Math.max(1, Math.round(videoSize({ width: view.screen.w, height: view.screen.h }, seconds)))} MB.`;
+  if (view) {
+    const size = savedSize(), what = scene.cut ? 'Your crop' : 'The whole photo';
+    $('weight').textContent = seconds ? `${what}, about ${Math.max(1, Math.round(videoSize({ width: size.w, height: size.h }, seconds)))} MB.` : `${what}, as a still picture.`;
+  }
   $('compare').setAttribute('aria-pressed', !strokes);
   const sharing = small.matches && canShare;
   $('share').hidden = !sharing;
@@ -340,13 +374,16 @@ $('hide').onclick = () => { hideControls(true); $('show').focus(); };
 $('show').onclick = () => { hideControls(false); $('hide').focus(); };
 function takePicture(use) {
   if (!view) return;
-  const apart = Boolean(pan);
-  if (apart) build(true);
-  render(now());   // the canvas can only be read straight after drawing
-  canvas.toBlob((blob) => {
-    if (blob) use(blob, 'png'); else say('The image could not be saved.');
-    if (apart) build();
-  });
+  build(true);
+  render(now());
+  // enlarged by a whole number if it is small, as a video is, which keeps strokes sharp
+  const by = Math.max(1, Math.floor(LONGEST / Math.max(view.w, view.h))), copy = document.createElement('canvas');
+  copy.width = view.w * by; copy.height = view.h * by;
+  const g = copy.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.drawImage(canvas, 0, 0, copy.width, copy.height);   // it can only be read straight after drawing
+  build();
+  copy.toBlob((blob) => { if (blob) use(blob, 'png'); else say('The image could not be saved.'); });
 }
 const fileName = (ending) => `${scene.settings.id}-hatchii.${ending}`;
 function download(blob, ending) {
@@ -389,8 +426,7 @@ async function makeVideo(use) {
   $('controls').inert = true; $('busy').hidden = false; $('cancel').focus();
   const progress = (share) => { $('bar').value = share; $('done').value = `${Math.floor(share * 100)}%`; };
   progress(0);
-  const apart = Boolean(pan);
-  if (apart) build(true);
+  build(true);
   let made = null;
   try {
     made = await recordVideo(painter, render, seconds, LOOP, { progress, signal: recording.signal });
@@ -398,7 +434,7 @@ async function makeVideo(use) {
   } catch (e) { if (e.name !== 'AbortError') { console.error(e); say(`The video could not be made. ${e.message}`); } }
   recording = null;
   $('controls').inert = false; $('busy').hidden = true;
-  if (resized || apart) { resized = false; build(); }
+  resized = false; build();
   if (made) use(made.blob, made.type);
 }
 $('keep').onclick = async () => {
@@ -410,6 +446,7 @@ $('share').onclick = () => { if (seconds) makeVideo(offer); else takePicture(sha
 
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { explain(false); if (ready) putAway(); }
+  if (cropper.open) { if (e.key === 'Escape') cropper.close(); else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') cropper.close(true); return; }
   if (!view || recording || ready) return;
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && !e.altKey && editor.open && (k === 'z' || k === 'y')) {
@@ -434,7 +471,7 @@ addEventListener('dragleave', () => { if (--over <= 0) { over = 0; $('drop').hid
 addEventListener('dragover', (e) => e.preventDefault());
 addEventListener('drop', (e) => { e.preventDefault(); over = 0; $('drop').hidden = true; openFile(e.dataTransfer.files[0]); });
 let timer, resized = false;
-addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { if (recording) resized = true; else if (scene) { shownId = null; build(); showState(); } }, 200); });
+addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { if (recording) resized = true; else if (cropper.open) return; else if (scene) { shownId = null; build(); showState(); } }, 200); });
 
 countVisit();
 showState();
