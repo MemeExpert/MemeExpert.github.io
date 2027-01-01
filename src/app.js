@@ -138,7 +138,7 @@ function build(saving = false, hold = null) {
 
 // Puts the picture somewhere on the screen, at some size, in CSS pixels. Usually
 // the canvas is just as large as the picture. One seen enlarged is drawn on a
-// canvas that covers the screen instead, in its finest pixels, for smooth strokes.
+// canvas that covers the screen instead, in its finest pixels, so each of the picture's can be any size.
 function place(left, top, width, height) {
   view.at = { left, top, width, height };
   const ratio = devicePixelRatio || 1, large = Boolean(zooming || (pan && lens > 1));
