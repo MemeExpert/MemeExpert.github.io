@@ -286,7 +286,7 @@ function toggleTool(name) {
   const tuning = opened && opened !== 'save';
   $('save').hidden = opened !== 'save';
   $('settings').className = tuning ? `settings open ${opened}` : 'settings';
-  $('controls').classList.toggle('deep', Boolean(opened)); $('controls').classList.toggle('tuning', Boolean(tuning));
+  $('controls').classList.toggle('deep', Boolean(opened));
   $('saving').setAttribute('aria-expanded', opened === 'save');
   for (const b of tools) b.setAttribute('aria-expanded', b.dataset.tool === opened);
 }

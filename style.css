@@ -131,7 +131,6 @@ progress { width: 100%; accent-color: #7cc7f2; }
   .tabs { display: contents; }
   #edit { display: none; }
   #saving { order: 2; padding-inline: 16px; }
-  .deep > .main, .deep #saving { margin-top: 8px; }
   /* takes the place of the name while a control or Save is open */
   .deep > #back { display: flex; align-items: center; gap: 4px; justify-self: start; min-height: 40px; margin: -6px 0 -6px -4px; padding: 0 14px 0 6px; font-weight: 600; background: none; border-color: transparent; }
   #back svg { color: #7cc7f2; }
@@ -154,7 +153,7 @@ progress { width: 100%; accent-color: #7cc7f2; }
   .settings, .drawer { order: 6; margin: 10px 0 2px; padding: 0; border: 0; }
   .settings:not(.open), .settings:not(.size) [data-for="size"], .settings:not(.light) [data-for="light"], .settings:not(.wind) [data-for="wind"], .settings:not(.view) [data-for="view"] { display: none; }
   /* with one open, little else: the picture should be seen to change */
-  #controls.deep > :is(h1, h1 ~ p:not(.last), .private, .last a, #more, #examples), .tuning > .main, .tuning #saving { display: none; }
+  #controls.deep > :is(h1, h1 ~ p:not(.last), .private, .last a, #more, #examples, .main), .deep #saving { display: none; }
   #hide { position: absolute; top: 4px; right: 2px; min-height: 40px; padding: 0 12px; margin: 0; }
 
   #show { left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); border-radius: 21px; padding-inline: 18px; }
