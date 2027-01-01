@@ -72,6 +72,9 @@ input[type="range"] { width: 100%; min-width: 0; accent-color: #7cc7f2; }
 .switch button:first-child { border-radius: 5px 0 0 5px; }
 .switch button:last-child { border-radius: 0 5px 5px 0; border-right-width: 1px; }
 .across { grid-column: 2 / -1; }
+.above, .full { grid-column: 1 / -1; }
+.above { margin-bottom: -2px; }
+.full { grid-auto-columns: auto; }
 button:disabled { opacity: 0.45; cursor: default; }
 #show { position: fixed; z-index: 2; left: 12px; bottom: 12px; background: #0b0d10e8; opacity: 0.45; transition: opacity 0.15s; }
 #tools, #back { display: none; }   /* only small screens need them */

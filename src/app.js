@@ -415,7 +415,10 @@ $('wind').oninput = showState;
 const setWhole = (v) => { if (!scene || (whole === v && closer === 1 && lens === 1)) return; whole = v; closer = lens = 1; build(); showState(); if (pan && !draggedOnce) say(hint()); };
 $('fit').onclick = () => setWhole(true);
 $('fill').onclick = () => setWhole(false);
-for (const [id, kind] of [['bigger', 'lens'], ['more-strokes', 'closer']]) $(id).onclick = () => { settle(); zoomKind = kind; showState(); };
+for (const [id, kind] of [['bigger', 'lens'], ['more-strokes', 'closer']]) $(id).onclick = () => {
+  settle(); zoomKind = kind; showState();
+  say(kind === 'lens' ? 'Zooming in now makes the same hatches bigger.' : 'Zooming in now redraws the photo in smaller, finer hatches.');
+};
 $('compare').onclick = () => { strokes = !strokes; showState(); };
 $('edit').onclick = edit;
 $('length').onclick = (e) => { if (e.target.dataset.value) { seconds = Number(e.target.dataset.value); showState(); } };
