@@ -41,8 +41,13 @@ button[aria-pressed="true"] { background: #eef1f5; color: #0b0d10; }
 .link:hover { background: none; }
 a { color: #a9d4f2; }
 
+#more { display: none; }
 #examples { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0; }
 #examples button { min-height: 30px; padding: 3px 6px; }
+/* once a photo of your own is open, the examples shrink to one button, beside the note on privacy */
+.away #examples { display: none; }
+.away > .private { min-height: 30px; }
+.away > #more { display: block; min-height: 30px; margin: -30px 0 12px auto; padding: 3px 12px; }
 .sliders { display: grid; grid-template-columns: auto 1fr 34px; align-items: center; gap: 6px 10px; }
 .sliders output { text-align: right; font-variant-numeric: tabular-nums; color: #b4bcc8; }
 input[type="range"] { width: 100%; min-width: 0; accent-color: #7cc7f2; }
@@ -64,7 +69,7 @@ input[type="range"] { width: 100%; min-width: 0; accent-color: #7cc7f2; }
 .across { grid-column: 2 / -1; }
 button:disabled { opacity: 0.45; cursor: default; }
 #show { position: fixed; z-index: 2; left: 12px; bottom: 12px; background: #0b0d10e8; opacity: 0.45; transition: opacity 0.15s; }
-#tools, #more, #back { display: none; }   /* only small screens need them */
+#tools, #back { display: none; }   /* only small screens need them */
 #show:focus-visible { opacity: 1; }
 @media (hover: hover) { #show:hover { opacity: 1; } }
 
@@ -119,7 +124,7 @@ progress { width: 100%; accent-color: #7cc7f2; }
   #examples button { min-height: 38px; padding: 4px 14px; flex: none; border-radius: 19px; }
 
   /* Save sits beside Upload photo. Once a photo of your own is open, the
-     examples shrink to one button. */
+     one button for the examples goes under Save. */
   #controls > .main { grid-column: 1; order: 1; }
   .tabs { display: contents; }
   #edit { display: none; }
@@ -133,8 +138,7 @@ progress { width: 100%; accent-color: #7cc7f2; }
   .last a { display: none; }
   .private:has([aria-expanded="true"]) ~ .last a { display: block; margin-top: 8px; }
   #examples { order: 5; }
-  .away #examples { display: none; }
-  #controls.away > #more { display: block; grid-column: 2; order: 3; align-self: start; min-height: 38px; margin-top: 6px; padding: 4px 14px; border-radius: 19px; }
+  #controls.away > #more { display: block; grid-column: 2; order: 3; align-self: start; min-height: 38px; margin: 6px 0 0; padding: 4px 14px; border-radius: 19px; }
   .away > .private { min-height: 38px; }
 
   /* what changes the picture: each opens its own control just above the row */
