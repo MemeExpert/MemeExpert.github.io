@@ -13,6 +13,7 @@ import { mapToCanvas } from './map.js';
 import { makeEditor } from './paint.js';
 import { recordVideo, videoSize } from './video.js';
 import { loadModel } from './recognise.js';
+import { countVisit, countVideo } from './count.js';
 
 const LOOP = 12;   // seconds
 const query = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
@@ -394,6 +395,7 @@ async function makeVideo(use) {
   let made = null;
   try {
     made = await recordVideo(painter, render, seconds, LOOP, { progress, signal: recording.signal });
+    countVideo();
   } catch (e) { if (e.name !== 'AbortError') { console.error(e); say(`The video could not be made. ${e.message}`); } }
   recording = null;
   $('controls').inert = false; $('busy').hidden = true;
@@ -434,6 +436,7 @@ addEventListener('drop', (e) => { e.preventDefault(); over = 0; $('drop').hidden
 let timer, resized = false;
 addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { if (recording) resized = true; else if (scene) { shownId = null; build(); showState(); } }, 200); });
 
+countVisit();
 showState();
 requestAnimationFrame(frame);
 try {

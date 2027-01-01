@@ -1,6 +1,6 @@
 # Hatchii
 
-Open a photo and see it redrawn as thousands of small moving hatches: water flows, grass sways, leaves rustle and clouds drift. If there are people in it, their hair and clothes move in the wind and they breathe. It runs in the browser in plain WebGL 2, and photos never leave your device.
+Open a photo and see it redrawn as thousands of small moving hatches: water flows, grass sways, leaves rustle and clouds drift. If there are people in it, their hair and clothes move in the wind and they breathe. It runs in the browser in plain WebGL 2, and photos never leave your device. The public site counts visits and video exports with [GoatCounter](https://www.goatcounter.com), without cookies.
 
 Try it at https://memeexpert.github.io.
 
