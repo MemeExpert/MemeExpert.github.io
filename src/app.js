@@ -17,6 +17,8 @@ import { loadModel } from './recognise.js';
 const LOOP = 12;   // seconds
 const query = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
 const canvas = $('view');
+// a phone, either way up; style.css asks the same
+const small = matchMedia('(max-width: 640px), (max-height: 500px)');
 // the local server can save maps into the project; on the web there is nowhere to
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 
@@ -54,7 +56,7 @@ function build() {
   // showing the whole photo leaves no room for an example's own zoom
   const backdrop = makeBackdrop(painter, whole || above ? { ...scene, settings: { ...scene.settings, zoom: 1 } } : scene, w, h), old = view;
   painter.resize(w, h);
-  Object.assign(canvas.style, { width: `${w * each}px`, height: `${h * each}px`, left: `${Math.max(0, (innerWidth - w * each) / 2)}px`, top: `${above ? 0 : Math.max(0, (innerHeight - h * each) / 2)}px` });
+  Object.assign(canvas.style, { width: `${w * each}px`, height: `${h * each}px`, left: `${Math.max(0, (innerWidth - w * each) / 2)}px`, top: `${Math.max(0, (innerHeight * (above ? 0.52 : 1) - h * each) / 2)}px` });
   view = { w, h, backdrop, layer: new StrokeLayer(painter, w, h, { cell }) };
   if (old) { old.layer.free(); old.backdrop.free(); }
   editor.draw();
@@ -129,6 +131,7 @@ function showExamples() {
   }));
 }
 const steppers = document.querySelectorAll('.stepper button');
+let shownId = null;   // the example last swiped into view
 function showState() {
   $('light').value = Math.round(exposure * 100);
   $('wideNow').value = cell[0]; $('tallNow').value = cell[1]; $('lightNow').value = $('light').value;
@@ -139,6 +142,11 @@ function showState() {
   if (view) $('weight').textContent = `About ${Math.max(1, Math.round(videoSize(canvas, seconds)))} MB.`;
   $('compare').setAttribute('aria-pressed', !strokes);
   for (const b of $('examples').children) b.setAttribute('aria-pressed', b.dataset.id === scene?.settings.id);
+  if (small.matches && shownId !== scene?.settings.id) {
+    shownId = scene?.settings.id;
+    const row = $('examples'), b = row.querySelector('[aria-pressed="true"]');
+    if (b) row.scrollTo({ left: b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
+  }
 }
 let later = 0;
 function resizeStrokes(next) {
@@ -169,11 +177,21 @@ $('fill').onclick = () => setWhole(false);
 $('compare').onclick = () => { strokes = !strokes; showState(); };
 $('edit').onclick = edit;
 $('length').onclick = (e) => { if (e.target.dataset.value) { seconds = Number(e.target.dataset.value); showState(); } };
+// Settings are only put away on small screens, where one drawer is open at a time
+function drawer(name, open) {
+  if (name === 'save') $('save').hidden = !open; else $('settings').classList.toggle('open', open);
+  $(name === 'save' ? 'saving' : 'setting').setAttribute('aria-expanded', open);
+  $('controls').classList.toggle('deep', !$('save').hidden || $('settings').classList.contains('open'));
+}
 $('saving').onclick = () => {
   const open = $('save').hidden;
-  $('save').hidden = !open; $('saving').setAttribute('aria-expanded', open);
+  drawer('save', open);
+  if (small.matches) drawer('settings', false);
   if (open) $('save').scrollIntoView({ block: 'nearest' });
 };
+$('setting').onclick = () => { drawer('settings', !$('settings').classList.contains('open')); drawer('save', false); };
+// on a small screen a tap on the picture clears the controls away, or brings them back
+canvas.onclick = () => { if (small.matches && !editor.open && !recording) hideControls(!$('controls').hidden); };
 // the i shows its note on hover; a click or tap keeps it open until the next one
 const explain = (on) => $('why').setAttribute('aria-expanded', on);
 $('why').onclick = () => explain($('why').getAttribute('aria-expanded') !== 'true');
@@ -236,7 +254,7 @@ addEventListener('dragleave', () => { if (--over <= 0) { over = 0; $('drop').hid
 addEventListener('dragover', (e) => e.preventDefault());
 addEventListener('drop', (e) => { e.preventDefault(); over = 0; $('drop').hidden = true; openFile(e.dataTransfer.files[0]); });
 let timer, resized = false;
-addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { if (recording) resized = true; else if (scene) { build(); showState(); } }, 200); });
+addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { if (recording) resized = true; else if (scene) { shownId = null; build(); showState(); } }, 200); });
 
 showState();
 requestAnimationFrame(frame);

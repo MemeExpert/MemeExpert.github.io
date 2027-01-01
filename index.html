@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
+<meta name="viewport" content="width=device-width, viewport-fit=cover">
 <title>Hatchii: turn a photo into moving ASCII-like hatches</title>
 <meta name="description" content="Open a photo and see it redrawn as thousands of small hatches, with flowing water, swaying grass and drifting clouds. Free, and photos stay on your device.">
 <meta name="theme-color" content="#0b0d10">
@@ -15,7 +15,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A waterfall split by a diagonal line: a photo on the left, glowing hatches on the right">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=0e8cea6">
+<link rel="stylesheet" href="style.css?v=bda7c8a">
 <canvas id="view" role="img" aria-label="The photo, redrawn as moving hatches"></canvas>
 
 <section id="controls" aria-label="Controls">
@@ -27,7 +27,7 @@
     <p id="whyText" role="tooltip">Your photo is never uploaded to a server. All the work happens in-browser, on your own device, so nobody else can see it.<br><br>An image segmentation model (not genAI) works out what's in your photo, then my code maps how each part should move and redraws it all in small ASCII-like hatches.</p>
   </div>
   <div id="examples" role="group" aria-label="Examples"></div>
-  <div class="settings">
+  <div class="settings" id="settings">
     <div class="sliders">
       <span id="wideName">Hatch width</span>
       <div class="stepper" role="group" aria-labelledby="wideName">
@@ -47,6 +47,7 @@
     <button id="compare" type="button" class="whole" aria-pressed="false">Hide hatches</button>
   </div>
   <div class="tabs">
+    <button type="button" id="setting" aria-expanded="false" aria-controls="settings">Settings</button>
     <button id="edit" type="button">Edit flow</button>
     <button type="button" id="saving" aria-expanded="false" aria-controls="save">Save</button>
   </div>
@@ -61,7 +62,7 @@
     <button id="video" type="button" class="whole">Save video</button>
     <p class="small" id="weight"></p>
   </div>
-  <p class="small"><button id="hide" type="button" class="link">Hide controls</button> <a href="https://github.com/MemeExpert/MemeExpert.github.io">Source code</a></p>
+  <p class="small last"><button id="hide" type="button" class="link">Hide controls</button> <a href="https://github.com/MemeExpert/MemeExpert.github.io">Source code</a></p>
 </section>
 <button id="show" type="button" hidden>Show controls</button>
 <p id="message" role="status" hidden></p>
@@ -72,6 +73,6 @@
 </div>
 <div id="drop" hidden>Drop the photo to open it</div>
 <noscript>This page needs JavaScript to draw.</noscript>
-<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=0e8cea6","./src/backdrop.js":"./src/backdrop.js?v=0e8cea6","./src/blades.js":"./src/blades.js?v=0e8cea6","./src/direction.js":"./src/direction.js?v=0e8cea6","./src/falling.js":"./src/falling.js?v=0e8cea6","./src/flow.js":"./src/flow.js?v=0e8cea6","./src/gl.js":"./src/gl.js?v=0e8cea6","./src/glsl.js":"./src/glsl.js?v=0e8cea6","./src/guess.js":"./src/guess.js?v=0e8cea6","./src/map.js":"./src/map.js?v=0e8cea6","./src/materials.js":"./src/materials.js?v=0e8cea6","./src/motion.js":"./src/motion.js?v=0e8cea6","./src/mp4.js":"./src/mp4.js?v=0e8cea6","./src/paint.js":"./src/paint.js?v=0e8cea6","./src/recognise.js":"./src/recognise.js?v=0e8cea6","./src/refine.js":"./src/refine.js?v=0e8cea6","./src/scenes.js":"./src/scenes.js?v=0e8cea6","./src/strokes.js":"./src/strokes.js?v=0e8cea6","./src/video.js":"./src/video.js?v=0e8cea6","./src/whitewater.js":"./src/whitewater.js?v=0e8cea6"}}</script>
-<script type="module" src="src/app.js?v=0e8cea6"></script>
+<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=bda7c8a","./src/backdrop.js":"./src/backdrop.js?v=bda7c8a","./src/blades.js":"./src/blades.js?v=bda7c8a","./src/direction.js":"./src/direction.js?v=bda7c8a","./src/falling.js":"./src/falling.js?v=bda7c8a","./src/flow.js":"./src/flow.js?v=bda7c8a","./src/gl.js":"./src/gl.js?v=bda7c8a","./src/glsl.js":"./src/glsl.js?v=bda7c8a","./src/guess.js":"./src/guess.js?v=bda7c8a","./src/map.js":"./src/map.js?v=bda7c8a","./src/materials.js":"./src/materials.js?v=bda7c8a","./src/motion.js":"./src/motion.js?v=bda7c8a","./src/mp4.js":"./src/mp4.js?v=bda7c8a","./src/paint.js":"./src/paint.js?v=bda7c8a","./src/recognise.js":"./src/recognise.js?v=bda7c8a","./src/refine.js":"./src/refine.js?v=bda7c8a","./src/scenes.js":"./src/scenes.js?v=bda7c8a","./src/strokes.js":"./src/strokes.js?v=bda7c8a","./src/video.js":"./src/video.js?v=bda7c8a","./src/whitewater.js":"./src/whitewater.js?v=bda7c8a"}}</script>
+<script type="module" src="src/app.js?v=bda7c8a"></script>
 </html>

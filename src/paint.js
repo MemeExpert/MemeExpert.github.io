@@ -21,12 +21,14 @@ export function makeEditor(page) {
 
   const panel = document.createElement('div');
   panel.id = 'paint'; panel.hidden = true;
+  const choices = Object.assign(document.createElement('div'), { className: 'swatches' });
+  panel.append(choices);
   const swatches = MATERIALS.map((m, i) => {
     const b = document.createElement('button');
     b.className = 'swatch';
     b.append(Object.assign(document.createElement('i'), { style: `background:${m.tint}` }), m.name);
     b.onclick = () => { chosen = i; mark(); };
-    if (!m.apart) panel.append(b);
+    if (!m.apart) choices.append(b);
     return b;
   });
   const mark = () => { aiming = false; aim?.setAttribute('aria-pressed', false); swatches.forEach((b, i) => b.setAttribute('aria-pressed', i === chosen)); };
@@ -57,11 +59,16 @@ export function makeEditor(page) {
       keep(); Object.assign(scene.map, map); done();
     }),
     tool('Clear all', () => { keep(); const { map } = page.scene(); map.kind.fill(0); map.fx.fill(0); map.fy.fill(0); map.falls = false; done(); }),
-    fallButton, undoButton, redoButton,
+    fallButton,
     ...(page.save ? [Object.assign(tool('Save to project', async () => { note.textContent = 'Saving'; try { note.textContent = await page.save(); } catch (e) { note.textContent = e.message; } }), { className: 'wide' })] : []),
+  );
+  const lastRow = document.createElement('div');
+  lastRow.className = 'pair finish';
+  lastRow.append(
+    undoButton, redoButton,
     finish,
   );
-  panel.append(label, row, Object.assign(document.createElement('p'), { textContent: 'Pick a material and paint over the photo. For water, press Set direction, then drag the way it flows. Shift+click fills a patch.' }), note);
+  panel.append(label, row, lastRow, Object.assign(document.createElement('p'), { textContent: 'Pick a material and paint over the photo. For water, press Set direction, then drag the way it flows. Shift+click fills a patch.' }), note);
   document.body.append(panel);
   mark();
 
