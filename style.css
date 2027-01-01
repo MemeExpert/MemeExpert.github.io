@@ -64,7 +64,7 @@ input[type="range"] { width: 100%; min-width: 0; accent-color: #7cc7f2; }
 .across { grid-column: 2 / -1; }
 button:disabled { opacity: 0.45; cursor: default; }
 #show { position: fixed; z-index: 2; left: 12px; bottom: 12px; background: #0b0d10e8; opacity: 0.45; transition: opacity 0.15s; }
-#setting { display: none; }   /* only small screens need it */
+#tools, #more { display: none; }   /* only small screens need them */
 #show:focus-visible { opacity: 1; }
 @media (hover: hover) { #show:hover { opacity: 1; } }
 
@@ -102,7 +102,8 @@ progress { width: 100%; accent-color: #7cc7f2; }
    picture gets the room, and what is not needed all the time is put away. */
 @media (max-width: 640px), (max-height: 500px) {
   #controls, #paint { left: 0; right: 0; bottom: 0; width: auto; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 14px 14px 0 0; }
-  #controls { display: flex; flex-direction: column; max-height: 62dvh; }
+  #controls { display: grid; grid-template-columns: 1fr auto; column-gap: 6px; align-content: start; max-height: 62dvh; }
+  #controls > * { grid-column: 1 / -1; min-width: 0; }
   #controls > p { font-size: 13px; margin: 0 0 8px; color: #b4bcc8; }
   button, .button { min-height: 42px; }
   .stepper button { min-height: 40px; }
@@ -114,21 +115,37 @@ progress { width: 100%; accent-color: #7cc7f2; }
   #examples, #paint .swatches { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -12px; padding-inline: 12px; position: relative; }
   #examples::-webkit-scrollbar, #paint .swatches::-webkit-scrollbar { display: none; }
   #paint .swatches { min-height: 42px; }
-  #examples { margin-block: 8px; flex: none; }
+  #examples { margin-block: 8px 2px; }
   #examples button { min-height: 38px; padding: 4px 14px; flex: none; border-radius: 19px; }
 
-  /* Settings and Save open above their buttons, one at a time */
-  #setting { display: block; }
-  #setting[aria-expanded="true"] { background: #ffffff2e; border-color: #eef1f5; }
-  .tabs { order: 2; grid-template-columns: repeat(3, 1fr); position: sticky; bottom: 0; flex: none; margin: 2px 0 0; background: #0b0d10; box-shadow: 0 0 0 4px #0b0d10; }
-  .settings, .drawer { order: 1; flex: none; margin: 2px 0 8px; padding-top: 10px; border-top: 1px solid #ffffff1f; }
-  .settings:not(.open) { display: none; }
-  /* with one open, only it: the picture should be seen to change */
-  .deep > .main, .deep > .private, .deep > #examples, .deep > h1 + p { display: none; }
-  .deep > .settings, .deep > .drawer { margin-top: 10px; }
-  .last { order: 3; margin: 0; }
+  /* Save sits beside Upload photo. Once a photo of your own is open, the
+     examples shrink to one button. */
+  #controls > .main { grid-column: 1; order: 1; }
+  .tabs { display: contents; }
+  #edit { display: none; }
+  #saving { order: 2; padding-inline: 22px; }
+  .deep > .main, .deep #saving { margin-top: 8px; }
+  #controls > .private { grid-column: 1; order: 3; }
+  #controls > .last { order: 4; margin: 0; }
   .last a { display: none; }
-  .settings.open ~ .last a { display: block; margin-top: 10px; }
+  .private:has([aria-expanded="true"]) ~ .last a { display: block; margin-top: 8px; }
+  #examples { order: 5; }
+  .away #examples { display: none; }
+  #controls.away > #more { display: block; grid-column: 2; order: 3; align-self: start; min-height: 38px; margin-top: 6px; padding: 4px 14px; border-radius: 19px; }
+  .away > .private { min-height: 38px; }
+
+  /* what changes the picture: each opens its own control just above the row */
+  #tools {
+    display: grid; grid-template-columns: repeat(5, 1fr); order: 7; position: sticky; bottom: 0; z-index: 1;
+    margin: 8px -12px 0; padding: 5px 8px 0; background: #0b0d10; border-top: 1px solid #ffffff1f; box-shadow: 0 60px 0 60px #0b0d10; clip-path: inset(0 0 -60px);
+  }
+  #tools button { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 54px; padding: 4px 0; font-size: 12px; line-height: 1.2; background: none; border-color: transparent; border-radius: 9px; }
+  #tools svg { color: #7cc7f2; }
+  #tools button[aria-expanded="true"] { background: #ffffff24; border-color: #ffffff4d; }
+  .settings, .drawer { order: 6; margin: 10px 0 2px; padding: 0; border: 0; }
+  .settings:not(.open), .settings:not(.size) [data-for="size"], .settings:not(.light) [data-for="light"], .settings:not(.wind) [data-for="wind"], .settings:not(.view) [data-for="view"] { display: none; }
+  /* with one open, little else: the picture should be seen to change */
+  #controls.deep > :is(h1 + p, .private, .last a, #more, #examples), .tuning > .main, .tuning #saving { display: none; }
   #hide { position: absolute; top: 4px; right: 2px; min-height: 40px; padding: 0 12px; margin: 0; }
 
   #show { left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); border-radius: 21px; padding-inline: 18px; }

@@ -121,6 +121,7 @@ async function open(settings) {
     exposure = settings.exposure ?? bestExposure(scene.img);
     editor.forget();
     centre = null;
+    $('controls').classList.toggle('away', whole);   // the examples matter less now
     build();
     showState();
     if (pan && !draggedOnce) say('Drag the photo to look around.');
@@ -229,19 +230,23 @@ $('fill').onclick = () => setWhole(false);
 $('compare').onclick = () => { strokes = !strokes; showState(); };
 $('edit').onclick = edit;
 $('length').onclick = (e) => { if (e.target.dataset.value) { seconds = Number(e.target.dataset.value); showState(); } };
-// Settings are only put away on small screens, where one drawer is open at a time
-function drawer(name, open) {
-  if (name === 'save') $('save').hidden = !open; else $('settings').classList.toggle('open', open);
-  $(name === 'save' ? 'saving' : 'setting').setAttribute('aria-expanded', open);
-  $('controls').classList.toggle('deep', !$('save').hidden || $('settings').classList.contains('open'));
+// On small screens each control is put away until its button is tapped. One
+// thing is open at a time: a control, or Save.
+let opened = null;
+const tools = document.querySelectorAll('#tools [data-tool]');
+function toggleTool(name) {
+  opened = opened === name ? null : name;
+  const tuning = opened && opened !== 'save';
+  $('save').hidden = opened !== 'save';
+  $('settings').className = tuning ? `settings open ${opened}` : 'settings';
+  $('controls').classList.toggle('deep', Boolean(opened)); $('controls').classList.toggle('tuning', Boolean(tuning));
+  $('saving').setAttribute('aria-expanded', opened === 'save');
+  for (const b of tools) b.setAttribute('aria-expanded', b.dataset.tool === opened);
 }
-$('saving').onclick = () => {
-  const open = $('save').hidden;
-  drawer('save', open);
-  if (small.matches) drawer('settings', false);
-  if (open) $('save').scrollIntoView({ block: 'nearest' });
-};
-$('setting').onclick = () => { drawer('settings', !$('settings').classList.contains('open')); drawer('save', false); };
+for (const b of tools) b.onclick = () => toggleTool(b.dataset.tool);
+$('saving').onclick = () => { toggleTool('save'); if (opened) $('save').scrollIntoView({ block: 'nearest' }); };
+$('flow').onclick = edit;
+$('more').onclick = () => { $('controls').classList.remove('away'); $('examples').firstElementChild?.focus(); };
 // dragging the photo about on a small screen
 let held = null, slid = false;   // the finger doing it, and whether it has moved enough not to be a tap
 canvas.addEventListener('pointerdown', (e) => {
@@ -275,7 +280,7 @@ canvas.onclick = () => { if (slid) return; if (small.matches && !editor.open && 
 // the i shows its note on hover; a click or tap keeps it open until the next one
 const explain = (on) => $('why').setAttribute('aria-expanded', on);
 $('why').onclick = () => explain($('why').getAttribute('aria-expanded') !== 'true');
-addEventListener('pointerdown', (e) => { if (!$('why').contains(e.target)) explain(false); });
+addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#why, .last a')) explain(false); });
 $('hide').onclick = () => { hideControls(true); $('show').focus(); };
 $('show').onclick = () => { hideControls(false); $('hide').focus(); };
 $('picture').onclick = () => {
