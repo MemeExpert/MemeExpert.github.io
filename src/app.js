@@ -51,7 +51,7 @@ function room() {
   return { w: Math.max(48, Math.floor(w)), h: Math.max(48, Math.floor(h)), each, above };
 }
 
-// On a small screen a photo that fills it can be dragged about. It is drawn
+// A photo that fills the screen can be dragged about. It is drawn
 // larger than the screen, and `pan` says how far the screen is into it, in CSS
 // pixels: { x, y, mostX, mostY, vx, vy }. null when it is not that large.
 let pan = null, centre = null;   // centre: what the middle of the screen shows, as shares of the photo
@@ -73,7 +73,7 @@ function build(framed = false) {
   // showing the whole photo leaves no room for an example's own zoom
   const settings = { ...scene.settings, ...(whole || above ? { zoom: 1 } : {}) }, { width: iw, height: ih } = scene.img;
   pan = null;
-  if (small.matches && !whole && !above) {
+  if (!whole && !above) {
     const scale = Math.max(w / iw, h / ih) * (settings.zoom ?? 1), [fx, fy] = settings.focus || [0.5, 0.5];   // picture pixels for each of the photo's
     const spare = (size, span, f, c) => between(c === undefined ? (size - span) * f : c * size - span / 2, 0, size - span);
     // where the screen's corner is in the whole photo
@@ -82,11 +82,15 @@ function build(framed = false) {
     if (!framed && !editor.open) {
       // as much of the photo round that as is sensible. Movement is sized by the
       // picture's height, so a zoomed example only slides sideways.
-      const wide = Math.floor(Math.min(iw * scale, w * 4)), tall = (settings.zoom ?? 1) > 1 ? h : Math.floor(Math.min(ih * scale, h * 4));
+      let wide = Math.floor(Math.min(iw * scale, w * 4)), tall = (settings.zoom ?? 1) > 1 ? h : Math.floor(Math.min(ih * scale, h * 4));
+      // nor more than a graphics chip should be asked to hold
+      const most = Math.max(1.5 * w * h, 1e7);
+      if (wide * tall > most) { if (tall > h) tall = Math.max(h, Math.floor(most / wide)); else wide = Math.max(w, Math.floor(most / tall)); }
+      if (!small.matches && wide - w <= 8 && tall - h <= 8) { wide = w; tall = h; }
       x = between(left + w / 2 - wide / 2, 0, iw * scale - wide); y = between(top + h / 2 - tall / 2, 0, ih * scale - tall);
-      pan = { x: (left - x) * each, y: (top - y) * each, mostX: (wide - w) * each, mostY: (tall - h) * each, vx: 0, vy: 0, from: [x, y], scale };
-      if (pan.mostX > 1) share[0] = pan.x / pan.mostX;
-      if (pan.mostY > 1) share[1] = pan.y / pan.mostY;
+      if (small.matches || wide > w || tall > h) pan = { x: (left - x) * each, y: (top - y) * each, mostX: (wide - w) * each, mostY: (tall - h) * each, vx: 0, vy: 0, from: [x, y], scale };
+      if (pan?.mostX > 1) share[0] = pan.x / pan.mostX;
+      if (pan?.mostY > 1) share[1] = pan.y / pan.mostY;
       w = wide; h = tall;
     }
     settings.zoom = scale * Math.min(iw / w, ih / h);
@@ -94,7 +98,7 @@ function build(framed = false) {
   }
   const backdrop = makeBackdrop(painter, { ...scene, settings }, w, h), old = view;
   painter.resize(w, h);
-  Object.assign(canvas.style, { width: `${w * each}px`, height: `${h * each}px`, touchAction: pan ? 'none' : '' });
+  Object.assign(canvas.style, { width: `${w * each}px`, height: `${h * each}px`, touchAction: pan ? 'none' : '', cursor: pan ? 'grab' : '' });
   cover = covered();
   view = { w, h, each, screen, backdrop, layer: new StrokeLayer(painter, w, h, { cell }) };
   slide();
@@ -120,7 +124,8 @@ function slide(moved = false) {
     if (farY > 1) share[1] = between(pan.y / farY, 0, 1);
   }
   pan.x = share[0] * farX - left; pan.y = share[1] * farY;
-  canvas.style.left = even(-pan.x); canvas.style.top = even(-pan.y);
+  // the material map lies over the picture
+  for (const el of [canvas, $('tint')]) { el.style.left = even(-pan.x); el.style.top = even(-pan.y); }
   const W = pan.mostX + innerWidth, H = pan.mostY + innerHeight, MORE = 72;   // some way past the edges, which movement draws on
   painter.part = [between((pan.x - MORE) / W, 0, 1), between(1 - (pan.y + innerHeight + MORE) / H, 0, 1), between((pan.x + innerWidth + MORE) / W, 0, 1), between(1 - (pan.y - MORE) / H, 0, 1)];
 }
@@ -183,7 +188,7 @@ async function save() {
   return 'Saved.';
 }
 
-const editor = makeEditor({ canvas, scene: () => scene, view: () => view, save: LOCAL ? save : null, closed: () => { $('controls').hidden = false; if (small.matches) build(); } });
+const editor = makeEditor({ canvas, scene: () => scene, view: () => view, save: LOCAL ? save : null, closed: () => { $('controls').hidden = false; if (small.matches || !whole) build(); } });
 
 function render(t) {
   view.backdrop.draw(t, { gust, exposure, grain: cell[0] });
@@ -247,7 +252,7 @@ function edit() {
   if (!view) return;
   if (editor.toggle()) {
     $('controls').hidden = true; $('show').hidden = true;
-    if (small.matches) build();
+    if (small.matches || pan) build();   // still, so that it can be painted on
   }
 }
 
@@ -286,7 +291,7 @@ $('back').onclick = () => {
 };
 $('flow').onclick = edit;
 $('more').onclick = () => { $('controls').classList.remove('away'); $('examples').firstElementChild?.focus(); };
-// dragging the photo about on a small screen
+// dragging the photo about, with a finger or the mouse
 let held = null, slid = false;   // the finger doing it, and whether it has moved enough not to be a tap
 canvas.addEventListener('pointerdown', (e) => {
   if (held || e.button) return;
@@ -295,6 +300,7 @@ canvas.addEventListener('pointerdown', (e) => {
   held = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp };
   pan.vx = pan.vy = 0;
   canvas.setPointerCapture(e.pointerId);
+  canvas.style.cursor = 'grabbing';
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!pan || e.pointerId !== held?.id) return;
@@ -311,6 +317,7 @@ const letGo = (e) => {
   if (e.pointerId !== held?.id) return;
   if (pan && e.timeStamp - held.at > 80) pan.vx = pan.vy = 0;   // held still first
   held = null;
+  canvas.style.cursor = pan ? 'grab' : '';
 };
 canvas.addEventListener('pointerup', letGo);
 canvas.addEventListener('pointercancel', letGo);
