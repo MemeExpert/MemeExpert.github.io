@@ -47,7 +47,7 @@ a { color: #a9d4f2; }
 /* once a photo of your own is open, the examples shrink to one button, beside the note on privacy */
 .away #examples { display: none; }
 .away > .private { min-height: 30px; }
-.away > #more { display: block; min-height: 30px; margin: -30px 0 12px auto; padding: 3px 12px; }
+.away > #more { display: block; position: relative; min-height: 30px; margin: -30px 0 12px auto; padding: 3px 12px; }
 .sliders { display: grid; grid-template-columns: auto 1fr 34px; align-items: center; gap: 6px 10px; }
 .sliders output { text-align: right; font-variant-numeric: tabular-nums; color: #b4bcc8; }
 input[type="range"] { width: 100%; min-width: 0; accent-color: #7cc7f2; }
