@@ -62,6 +62,8 @@ input[type="range"] { width: 100%; min-width: 0; accent-color: #7cc7f2; }
 .drawer { display: grid; gap: 10px; margin-top: 10px; padding-top: 12px; border-top: 1px solid #ffffff1f; }
 .drawer .small { margin: 0; }
 .whole { width: 100%; }
+.both { display: flex; gap: 6px; }
+.both > button { flex: 1; }
 .switch { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .switch button { border-radius: 0; border-right-width: 0; padding: 6px 4px; }
 .switch button:first-child { border-radius: 5px 0 0 5px; }
@@ -77,11 +79,11 @@ button:disabled { opacity: 0.45; cursor: default; }
   position: fixed; z-index: 3; top: 12px; left: 50%; transform: translateX(-50%); margin: 0; padding: 9px 14px;
   max-width: calc(100vw - 24px); background: #0b0d10f2; border: 1px solid #ffffff3d; border-radius: 6px;
 }
-#busy {
+#busy, #ready {
   position: fixed; z-index: 5; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 260px; padding: 16px; display: grid; gap: 10px;
   background: #0b0d10f2; border: 1px solid #ffffff3d; border-radius: 8px;
 }
-#busy p { margin: 0; }
+#busy p, #ready p { margin: 0; }
 #busy output { float: right; font-variant-numeric: tabular-nums; }
 progress { width: 100%; accent-color: #7cc7f2; }
 #drop {
@@ -128,7 +130,7 @@ progress { width: 100%; accent-color: #7cc7f2; }
   #controls > .main { grid-column: 1; order: 1; }
   .tabs { display: contents; }
   #edit { display: none; }
-  #saving { order: 2; padding-inline: 22px; }
+  #saving { order: 2; padding-inline: 16px; }
   .deep > .main, .deep #saving { margin-top: 8px; }
   /* takes the place of the name while a control or Save is open */
   .deep > #back { display: flex; align-items: center; gap: 4px; justify-self: start; min-height: 40px; margin: -6px 0 -6px -4px; padding: 0 14px 0 6px; font-weight: 600; background: none; border-color: transparent; }

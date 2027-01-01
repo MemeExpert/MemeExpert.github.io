@@ -155,20 +155,22 @@ async function open(settings) {
     const next = await openScene(settings);
     if (mine !== asked) return;
     scene = next;
-    whole = Boolean(settings.url);
+    // a photo of your own is shown whole, except on a phone, where most would be a thin strip
+    const own = Boolean(settings.url);
+    whole = own && !small.matches;
     exposure = settings.exposure ?? bestExposure(scene.img);
     editor.forget();
     centre = null; share = [...(settings.focus || [0.5, 0.5])];
-    $('controls').classList.toggle('away', whole);   // the examples matter less now
+    $('controls').classList.toggle('away', own);   // the examples matter less now
     build();
     showState();
-    if (pan && !draggedOnce) say('Drag the photo to look around.');
-    else say(!settings.url ? '' : scene.by === 'colour' ? 'Sorted by colour only, so expect mistakes. Fix them with Edit flow.' : 'Is the wrong thing moving? Fix it with Edit flow.');
+    if (pan && !draggedOnce && !own) say('Drag the photo to look around.');
+    else say(!own ? '' : scene.by === 'colour' ? 'Sorted by colour only, so expect mistakes. Fix them with Edit flow.' : `${pan && !draggedOnce ? 'Drag the photo to look around. ' : ''}Is the wrong thing moving? Fix it with Edit flow.`);
   } catch (e) { console.error(e); if (mine === asked) say(e.message); }
 }
 
 function openFile(file) {
-  if (!file || recording) return;
+  if (!file || recording || ready) return;
   if (file.type && !file.type.startsWith('image/')) { say('That file is not a photo.'); return; }
   const url = URL.createObjectURL(file), name = file.name.replace(/\.[^.]+$/, '') || 'photo';
   let id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'photo';
@@ -223,6 +225,8 @@ function showExamples() {
   }));
 }
 const steppers = document.querySelectorAll('.stepper button');
+// whether this browser can hand a picture to the phone's own share menu
+const canShare = Boolean(navigator.canShare?.({ files: [new File(['.'], 'a.png', { type: 'image/png' })] }));
 let shownId = null;   // the example last swiped into view
 function showState() {
   $('light').value = Math.round(exposure * 100);
@@ -233,6 +237,9 @@ function showState() {
   for (const b of $('length').children) b.setAttribute('aria-pressed', Number(b.dataset.value) === seconds);
   if (view) $('weight').textContent = `About ${Math.max(1, Math.round(videoSize({ width: view.screen.w, height: view.screen.h }, seconds)))} MB.`;
   $('compare').setAttribute('aria-pressed', !strokes);
+  const sharing = small.matches && canShare;
+  $('sharePicture').hidden = $('shareVideo').hidden = !sharing;
+  $('saving').textContent = sharing ? 'Save & share' : 'Save';
   for (const b of $('examples').children) b.setAttribute('aria-pressed', b.dataset.id === scene?.settings.id);
   if (small.matches && shownId !== scene?.settings.id) {
     shownId = scene?.settings.id;
@@ -329,23 +336,53 @@ $('why').onclick = () => explain($('why').getAttribute('aria-expanded') !== 'tru
 addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#why, .last a')) explain(false); });
 $('hide').onclick = () => { hideControls(true); $('show').focus(); };
 $('show').onclick = () => { hideControls(false); $('hide').focus(); };
-$('picture').onclick = () => {
+function takePicture(use) {
   if (!view) return;
   const apart = Boolean(pan);
   if (apart) build(true);
   render(now());   // the canvas can only be read straight after drawing
   canvas.toBlob((blob) => {
-    if (blob) download(blob, 'png'); else say('The image could not be saved.');
+    if (blob) use(blob, 'png'); else say('The image could not be saved.');
     if (apart) build();
   });
-};
+}
+$('picture').onclick = () => takePicture(download);
+$('sharePicture').onclick = () => takePicture(shareFile);
+const fileName = (ending) => `${scene.settings.id}-hatchii.${ending}`;
 function download(blob, ending) {
   const url = URL.createObjectURL(blob);
-  Object.assign(document.createElement('a'), { href: url, download: `${scene.settings.id}-hatchii.${ending}` }).click();
+  Object.assign(document.createElement('a'), { href: url, download: fileName(ending) }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
+// Opens the phone's share menu. Browsers allow that only soon after a tap, and a
+// video takes longer than that to make, so then it waits behind a button.
+let ready = null;   // { blob, ending }
+async function shareFile(blob, ending) {
+  const files = [new File([blob], fileName(ending), { type: `${ending === 'png' ? 'image' : 'video'}/${ending}` })];
+  if (!navigator.canShare({ files })) {
+    download(blob, ending);
+    say('This browser cannot share that, so it was saved instead.');
+    return true;
+  }
+  try { await navigator.share({ files }); } catch (e) {
+    if (e.name === 'AbortError') return false;   // they closed the menu
+    if (e.name === 'NotAllowedError' && !ready) offer(blob, ending);
+    else { console.error(e); say('Sharing did not work. Try saving it instead.'); }
+    return false;
+  }
+  return true;
+}
+function offer(blob, ending) {
+  ready = { blob, ending };
+  $('readyText').textContent = `Your ${ending === 'png' ? 'image' : 'video'} is ready.`;
+  $('ready').hidden = false; $('controls').inert = true; $('shareNow').focus();
+}
+function putAway() { ready = null; $('ready').hidden = true; $('controls').inert = false; }
+$('shareNow').onclick = async () => { if (ready && await shareFile(ready.blob, ready.ending)) putAway(); };
+$('saveNow').onclick = () => { download(ready.blob, ready.ending); putAway(); };
+$('closeReady').onclick = putAway;
 $('cancel').onclick = () => recording?.abort();
-$('video').onclick = async () => {
+async function makeVideo(use) {
   if (!view || recording) return;
   recording = new AbortController();
   gust = Number($('wind').value) / 100;   // no wind still picking up, or the ends would not meet
@@ -354,19 +391,24 @@ $('video').onclick = async () => {
   progress(0);
   const apart = Boolean(pan);
   if (apart) build(true);
+  let made = null;
   try {
-    const { blob, type } = await recordVideo(painter, render, seconds, LOOP, { progress, signal: recording.signal });
-    download(blob, type);
-    say(`Saved a ${seconds} second video.`);
-  } catch (e) { if (e.name !== 'AbortError') { console.error(e); say(`The video could not be saved. ${e.message}`); } }
+    made = await recordVideo(painter, render, seconds, LOOP, { progress, signal: recording.signal });
+  } catch (e) { if (e.name !== 'AbortError') { console.error(e); say(`The video could not be made. ${e.message}`); } }
   recording = null;
-  $('controls').inert = false; $('busy').hidden = true; $('video').focus();
+  $('controls').inert = false; $('busy').hidden = true;
   if (resized || apart) { resized = false; build(); }
+  if (made) use(made.blob, made.type);
+}
+$('video').onclick = async () => {
+  await makeVideo((blob, type) => { download(blob, type); say(`Saved a ${seconds} second video.`); });
+  $('video').focus();
 };
+$('shareVideo').onclick = () => makeVideo(offer);
 
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') explain(false);
-  if (!view || recording) return;
+  if (e.key === 'Escape') { explain(false); if (ready) putAway(); }
+  if (!view || recording || ready) return;
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && !e.altKey && editor.open && (k === 'z' || k === 'y')) {
     e.preventDefault();

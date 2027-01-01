@@ -15,7 +15,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A waterfall split by a diagonal line: a photo on the left, glowing hatches on the right">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=03279df">
+<link rel="stylesheet" href="style.css?v=3b2b58e">
 <canvas id="view" role="img" aria-label="The photo, redrawn as moving hatches"></canvas>
 
 <section id="controls" aria-label="Controls">
@@ -60,27 +60,32 @@
     <button type="button" id="flow"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c3-4 5-4 7.5-1.5M14 15.5l-.7 3.2 3.2-.7L21 13.5 18.5 11zM3 11c3-4 5.5-4 9-1s5 2 7-1"/></svg>Edit flow</button>
   </div>
   <div id="save" class="drawer" hidden>
-    <button id="picture" type="button" class="whole">Save image</button>
+    <div class="both"><button id="picture" type="button">Save image</button><button id="sharePicture" type="button" hidden>Share image</button></div>
     <div class="sliders">
       <span id="lengthName">Video length</span>
       <div class="switch across" role="group" aria-labelledby="lengthName" id="length">
         <button type="button" data-value="3">3 s</button><button type="button" data-value="6">6 s</button><button type="button" data-value="12">12 s</button>
       </div>
     </div>
-    <button id="video" type="button" class="whole">Save video</button>
+    <div class="both"><button id="video" type="button">Save video</button><button id="shareVideo" type="button" hidden>Share video</button></div>
     <p class="small" id="weight"></p>
   </div>
   <p class="small last"><button id="hide" type="button" class="link">Hide controls</button> <a href="https://github.com/MemeExpert/MemeExpert.github.io">Source code</a></p>
 </section>
 <button id="show" type="button" hidden>Show controls</button>
 <p id="message" role="status" hidden></p>
-<div id="busy" role="dialog" aria-label="Saving video" hidden>
-  <p>Saving video <output id="done"></output></p>
+<div id="busy" role="dialog" aria-label="Making video" hidden>
+  <p>Making your video <output id="done"></output></p>
   <progress id="bar" max="1" value="0"></progress>
   <button id="cancel" type="button">Cancel</button>
 </div>
+<div id="ready" role="dialog" aria-labelledby="readyText" hidden>
+  <p id="readyText"></p>
+  <button id="shareNow" type="button" class="main">Share</button>
+  <div class="both"><button id="saveNow" type="button">Save</button><button id="closeReady" type="button">Close</button></div>
+</div>
 <div id="drop" hidden>Drop the photo to open it</div>
 <noscript>This page needs JavaScript to draw.</noscript>
-<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=03279df","./src/backdrop.js":"./src/backdrop.js?v=03279df","./src/blades.js":"./src/blades.js?v=03279df","./src/direction.js":"./src/direction.js?v=03279df","./src/falling.js":"./src/falling.js?v=03279df","./src/flow.js":"./src/flow.js?v=03279df","./src/gl.js":"./src/gl.js?v=03279df","./src/glsl.js":"./src/glsl.js?v=03279df","./src/guess.js":"./src/guess.js?v=03279df","./src/map.js":"./src/map.js?v=03279df","./src/materials.js":"./src/materials.js?v=03279df","./src/motion.js":"./src/motion.js?v=03279df","./src/mp4.js":"./src/mp4.js?v=03279df","./src/paint.js":"./src/paint.js?v=03279df","./src/people.js":"./src/people.js?v=03279df","./src/recognise.js":"./src/recognise.js?v=03279df","./src/refine.js":"./src/refine.js?v=03279df","./src/scenes.js":"./src/scenes.js?v=03279df","./src/strokes.js":"./src/strokes.js?v=03279df","./src/video.js":"./src/video.js?v=03279df","./src/whitewater.js":"./src/whitewater.js?v=03279df"}}</script>
-<script type="module" src="src/app.js?v=03279df"></script>
+<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=3b2b58e","./src/backdrop.js":"./src/backdrop.js?v=3b2b58e","./src/blades.js":"./src/blades.js?v=3b2b58e","./src/direction.js":"./src/direction.js?v=3b2b58e","./src/falling.js":"./src/falling.js?v=3b2b58e","./src/flow.js":"./src/flow.js?v=3b2b58e","./src/gl.js":"./src/gl.js?v=3b2b58e","./src/glsl.js":"./src/glsl.js?v=3b2b58e","./src/guess.js":"./src/guess.js?v=3b2b58e","./src/map.js":"./src/map.js?v=3b2b58e","./src/materials.js":"./src/materials.js?v=3b2b58e","./src/motion.js":"./src/motion.js?v=3b2b58e","./src/mp4.js":"./src/mp4.js?v=3b2b58e","./src/paint.js":"./src/paint.js?v=3b2b58e","./src/people.js":"./src/people.js?v=3b2b58e","./src/recognise.js":"./src/recognise.js?v=3b2b58e","./src/refine.js":"./src/refine.js?v=3b2b58e","./src/scenes.js":"./src/scenes.js?v=3b2b58e","./src/strokes.js":"./src/strokes.js?v=3b2b58e","./src/video.js":"./src/video.js?v=3b2b58e","./src/whitewater.js":"./src/whitewater.js?v=3b2b58e"}}</script>
+<script type="module" src="src/app.js?v=3b2b58e"></script>
 </html>
