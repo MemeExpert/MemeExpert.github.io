@@ -28,7 +28,7 @@ export function makeEditor(page) {
     b.className = 'swatch';
     b.append(Object.assign(document.createElement('i'), { style: `background:${m.tint}` }), m.name);
     b.onclick = () => { chosen = i; mark(); };
-    if (!m.apart) choices.append(b);
+    if (!m.apart && !m.found) choices.append(b);
     return b;
   });
   const mark = () => { aiming = false; aim?.setAttribute('aria-pressed', false); swatches.forEach((b, i) => b.setAttribute('aria-pressed', i === chosen)); };

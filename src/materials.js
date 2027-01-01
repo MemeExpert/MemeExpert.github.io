@@ -155,6 +155,12 @@ export const MATERIALS = [
     light *= 1.0 + 0.42 * foam;
     run = vec2(d.x * d.x - d.y * d.y, 2.0 * d.x * d.y);
     turn = 0.12 * foam;` },
+
+  // People. These have no move of their own: people.js moves the finished scene.
+  { id: 'hair', name: 'Hair', tint: '#c65cff' },
+  { id: 'clothes', name: 'Clothes', tint: '#ff9f3a' },
+  { id: 'skin', name: 'Skin', tint: '#ffd9a0', found: true },   // not offered in the editor
+  { id: 'face', name: 'Face', tint: '#ff7fa8' },
 ];
 
 export const STILL = 0;

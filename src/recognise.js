@@ -26,8 +26,37 @@ export function loadModel() {
   return loading;
 }
 
+const loadingMore = {};
+// The other models: 'faces', which is tiny, and 'people', about 16 MB, which
+// tells hair, faces, skin and clothes apart and is only fetched for photos of people.
+function loadMore(name) {
+  loadingMore[name] ??= loadModel().then(({ kit }) => kit.loadAndCompile(new URL(`../recogniser/${name}.tflite`, import.meta.url).href, { accelerator: 'wasm' }));
+  loadingMore[name].catch(() => { loadingMore[name] = null; });
+  return loadingMore[name];
+}
+// Runs one of them on part of a photo ([left, top, right, bottom], 0 to 1), squeezed into a
+// square of side S. Colours go from `low` to 1. Returns its answers as arrays.
+async function ask(name, img, S, low, [x0, y0, x1, y1] = [0, 0, 1, 1]) {
+  const [{ kit }, model] = await Promise.all([loadModel(), loadMore(name)]), cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, x0 * img.width, y0 * img.height, (x1 - x0) * img.width, (y1 - y0) * img.height, 0, 0, S, S);
+  const d = g.getImageData(0, 0, S, S).data, input = new Float32Array(S * S * 3);
+  for (let i = 0; i < S * S; i++) for (let c = 0; c < 3; c++) input[i * 3 + c] = low + (d[i * 4 + c] / 255) * (1 - low);
+  const given = new kit.Tensor(input, [1, S, S, 3]), results = Object.values(await model.run(given)), out = [];
+  for (const r of results) { out.push(Float32Array.from(await r.data())); r.delete(); }
+  given.delete();
+  return out;
+}
+// Is there a face that fills a good part of the photo?
+async function hasFace(img) {
+  const scores = (await ask('faces', img, 128, -1)).find((a) => a.length === 896);   // how sure it is, for each place it looks
+  return Math.max(...scores) > 0.62;   // about 65% sure
+}
+
 // The model's label for each spot of the photo, SIDE by SIDE.
-async function label(img) {
+export async function label(img) {
   const { kit, model } = await loadModel();
   const cv = document.createElement('canvas');
   cv.width = cv.height = SIDE;
@@ -124,6 +153,38 @@ function mapFromLabels(img, labels) {
   return map;
 }
 
+const PARTS = [null, 'hair', 'skin', 'face', 'clothes', 'skin'];   // the last is glasses, bags and such
+// Puts the people into a map, if there seem to be any.
+export async function addPeople(map, img, labels) {
+  const person = LABELS.indexOf('person'), { w, h, kind } = map, n = w * h;
+  let left = SIDE, right = 0, top = SIDE, bottom = 0, seen = 0;
+  for (let i = 0; i < labels.length; i++) if (labels[i] === person) {
+    const x = i % SIDE, y = (i / SIDE) | 0;
+    left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y); seen++;
+  }
+  // the first model is poor at people seen close up, so then look at all of it;
+  // otherwise closely at the part with people in it, and some way round
+  const close = await hasFace(img);
+  if (!close && seen < labels.length * 0.004) return;
+  const px = 0.2 * (right - left) + 0.04 * SIDE, py = 0.2 * (bottom - top) + 0.04 * SIDE;
+  const look = close ? [0, 0, 1, 1] : [Math.max(0, left - px), Math.max(0, top - py), Math.min(SIDE, right + px), Math.min(SIDE, bottom + py)].map((v) => v / SIDE);
+  const S = 256, [x0, y0, x1, y1] = look, [scores] = await ask('people', img, S, 0, look), found = new Uint8Array(S * S);
+  for (let i = 0; i < found.length; i++) for (let k = 1; k < PARTS.length; k++) if (scores[i * 6 + k] > scores[i * 6 + found[i]]) found[i] = k;
+
+  const part = new Uint8Array(n);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const u = ((x + 0.5) / w - x0) / (x1 - x0), v = ((y + 0.5) / h - y0) / (y1 - y0);
+    if (u >= 0 && u < 1 && v >= 0 && v < 1) part[y * w + x] = Math.max(0, material(PARTS[found[((v * S) | 0) * S + ((u * S) | 0)]]));
+  }
+  const { light } = facts(img, w, h), best = new Float32Array(n).fill(-1), pick = new Uint8Array(n);
+  for (const k of new Set(part)) {
+    const member = follow(light, Float32Array.from(part, (v) => (v === k ? 1 : 0)), w, h);
+    for (let i = 0; i < n; i++) if (member[i] > best[i]) { best[i] = member[i]; pick[i] = k; }
+  }
+  // crumbs are more likely mistakes than people
+  for (const s of groups(w, h, (i) => pick[i] > 0)) if (s.list.length > n * 0.002) for (const i of s.list) { kind[i] = pick[i]; map.fx[i] = map.fy[i] = 0; }
+}
+
 // The material map for a photo: from the model, or from colour alone if the
 // model can't be had, or not within `patience` milliseconds.
 export async function detectMap(img, patience) {
@@ -136,7 +197,10 @@ async function sortOut(img, patience = 25000) {
   try {
     const late = new Promise((_, fail) => { setTimeout(() => fail(new Error('The recogniser is taking too long.')), patience); });
     await Promise.race([loadModel(), late]);
-    return { map: mapFromLabels(img, await label(img)), by: 'model' };
+    const labels = await label(img), map = mapFromLabels(img, labels);
+    // without the second model people stay still, as good a picture as any
+    await Promise.race([addPeople(map, img, labels), late]).catch((e) => console.warn('People stay still:', e));
+    return { map, by: 'model' };
   } catch (e) {
     console.warn('Going by colour alone:', e);
     return { map: guessMap(img), by: 'colour' };

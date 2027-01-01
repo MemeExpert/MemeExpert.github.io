@@ -4,6 +4,7 @@ import { findBlades } from './blades.js';
 import { motionProgram } from './motion.js';
 import { MATERIALS } from './materials.js';
 import { liftFalling, fallingProgram, fallingInputs } from './falling.js';
+import { hasPeople, bodyTexture, peopleProgram } from './people.js';
 import { mapTextures, horizonOf, has } from './map.js';
 
 // Returns { w, h, scene, crop, draw(t, air), refreshMap(), free() }. After draw,
@@ -31,7 +32,7 @@ export function makeBackdrop(painter, { settings, img, map }, w, h) {
     // where this crop lies in the whole photo, with y up
     uMapAt: [crop.x / img.width, 1 - (crop.y + crop.h) / img.height], uMapSize: [crop.w / img.width, crop.h / img.height],
   };
-  let apart = null, blades = null, falling = null, tFalling = null, front = null, fallProgram = null, shown = scene;   // front: the scene with rain or snow before it
+  let apart = null, blades = null, falling = null, tFalling = null, front = null, fallProgram = null, body = null, moved = null, peopleStep = null, shown = scene;   // front: the scene with rain or snow before it
   let apartHere = false;   // is there any material that is drawn apart?
   // the photo, without its rain or snow if that is to fall
   const setPhoto = (falls) => {
@@ -48,6 +49,8 @@ export function makeBackdrop(painter, { settings, img, map }, w, h) {
     painter.free(inputs.tMap, inputs.tCurrent);
     Object.assign(inputs, mapTextures(painter, now));
     apartHere = MATERIALS.some((m) => m.apart && has(now, m.id));
+    painter.free(body?.texture);
+    body = hasPeople(now) ? bodyTexture(painter, now) : null;
     // Water that reaches the top of the photo is seen from above, with no far
     // and near to it, so set the horizon well out of sight.
     const horizon = horizonOf(now);
@@ -64,12 +67,17 @@ export function makeBackdrop(painter, { settings, img, map }, w, h) {
       const now = { ...inputs, uT: t, uGust: gust, uExposure: exposure };
       painter.draw(program, shown = scene, now);
       if (apartHere) painter.draw(apart ??= motionProgram(painter, true), scene, now);
+      if (body) {
+        moved ??= painter.sceneTarget(w, h);
+        painter.draw(peopleStep ??= peopleProgram(painter), moved, { ...now, tBody: body.texture, uHead: (body.head * img.height * h) / crop.h, tColor: scene.textures[0], tDirection: scene.textures[1] });
+        shown = moved;
+      }
       if (!falling) return;
       front ??= painter.sceneTarget(w, h);
       fallProgram ??= fallingProgram(painter);
-      painter.draw(fallProgram, front, { ...now, ...fallingInputs(falling), tFalling, uGrain: grain, tColor: scene.textures[0], tDirection: scene.textures[1] });
+      painter.draw(fallProgram, front, { ...now, ...fallingInputs(falling), tFalling, uGrain: grain, tColor: shown.textures[0], tDirection: shown.textures[1] });
       shown = front;
     },
-    free() { painter.free(scene, front, program, apart, fallProgram, tFalling, inputs.tPhoto, inputs.tRuns, inputs.tBlades, inputs.tMap, inputs.tCurrent); },
+    free() { painter.free(scene, front, moved, peopleStep, body?.texture, program, apart, fallProgram, tFalling, inputs.tPhoto, inputs.tRuns, inputs.tBlades, inputs.tMap, inputs.tCurrent); },
   };
 }

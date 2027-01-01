@@ -1,6 +1,6 @@
 # Hatchii
 
-Open a photo and see it redrawn as thousands of small moving hatches: water flows, grass sways, leaves rustle and clouds drift. It runs in the browser in plain WebGL 2, and photos never leave your device.
+Open a photo and see it redrawn as thousands of small moving hatches: water flows, grass sways, leaves rustle and clouds drift. If there are people in it, their hair and clothes move in the wind and they breathe. It runs in the browser in plain WebGL 2, and photos never leave your device.
 
 Try it at https://memeexpert.github.io.
 
@@ -37,8 +37,9 @@ Arrows show which way the water runs, guessed from its banks and streaks. To cor
 - `src/glsl.js`: shader code the scenes share, including the wind.
 - `src/materials.js`: every material and how it moves. Add new ones here.
 - `src/motion.js`: the shader built from the materials.
-- `src/recognise.js`, `recogniser/`: tells sky, trees, grass and water apart with an image-recognition model.
-- `src/guess.js`: does the same from colour alone, as a stand-in and for fine detail.
+- `src/recognise.js`, `recogniser/`: tells sky, trees, grass, water and people apart with image-recognition models.
+- `src/people.js`: moves hair and clothes, and makes people breathe.
+- `src/guess.js`: sorts a photo from colour alone, as a stand-in for the models and for fine detail.
 - `src/map.js`, `src/paint.js`: the material map and its editor.
 - `src/whitewater.js`: finds waterfalls by their look, which the model has no word for.
 - `src/refine.js`: corrects a map from the photo: water runs over leaves in a waterfall, leaves beside it stir softly, and treetops stay out of the sky.
