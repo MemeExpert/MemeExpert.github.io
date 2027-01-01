@@ -15,7 +15,7 @@ const WIDTH = 720, EASE = 220, SMALLEST = 45, LARGEST = 4200, TURN = 34;
 // Returns a texture with, for every pixel: how far along its blade it is (0 at
 // the root, 1 at the tip), the blade's own number, its length as a share of
 // half the picture's height (0 = not a blade, stays put), and the way it points.
-export function findBlades(painter, image) {
+export function findBlades(image) {
   const w = WIDTH, h = Math.max(4, Math.round((WIDTH * image.height) / image.width)), n = w * h;
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
@@ -120,5 +120,19 @@ export function findBlades(painter, image) {
     data[i * 4 + 2] = p.blade ? Math.max(1, Math.min(255, (p.long / (h / 2)) * 255)) : 0;
     data[i * 4 + 3] = p.angle * 255;
   }
-  return { texture: painter.fromBytes(w, h, data), blades, bytes: data, w, h };
+  return { bytes: data, w, h };
+}
+
+// The same blades for a part of that picture. `part` is { x, y, w, h } as shares
+// of it, y down.
+export function bladesIn({ bytes, w, h }, part) {
+  const W = WIDTH, H = Math.max(4, Math.round((WIDTH * part.h * h) / (part.w * w))), data = new Uint8Array(W * H * 4);
+  const from = new Uint32Array(bytes.buffer), to = new Uint32Array(data.buffer);
+  for (let y = 0; y < H; y++) {
+    const row = Math.min(h - 1, Math.max(0, Math.floor((1 - part.y - part.h * (1 - (y + 0.5) / H)) * h))) * w;
+    for (let x = 0; x < W; x++) to[y * W + x] = from[row + Math.min(w - 1, Math.max(0, Math.floor((part.x + (part.w * (x + 0.5)) / W) * w)))];
+  }
+  // a blade's length is a share of the picture's height
+  for (let i = 2; i < data.length; i += 4) if (data[i]) data[i] = Math.max(1, Math.min(255, data[i] / part.h));
+  return { bytes: data, w: W, h: H };
 }

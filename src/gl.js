@@ -20,12 +20,17 @@ export class Painter {
     this.canvas = canvas;
     this.part = null;   // [left, bottom, right, top] as shares of the picture, or null for all of it
     gl.bindVertexArray(gl.createVertexArray());
+    this.programs = new Map();   // by their code: the same few are wanted over and over, and take long to make
     this.showProgram = this.program(SHOW);
   }
 
   resize(w, h) { this.canvas.width = w; this.canvas.height = h; }
 
   program(fragment) {
+    if (!this.programs.has(fragment)) this.programs.set(fragment, this.makeProgram(fragment));
+    return this.programs.get(fragment);
+  }
+  makeProgram(fragment) {
     const gl = this.gl, p = gl.createProgram();
     for (const [type, code] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, HEADER + fragment]]) {
       const s = gl.createShader(type);
@@ -142,7 +147,7 @@ export class Painter {
   free(...things) {
     for (const t of things) {
       if (t?.frame) { this.gl.deleteFramebuffer(t.frame); t.textures.forEach((x) => this.gl.deleteTexture(x)); }
-      else if (t?.p) this.gl.deleteProgram(t.p);
+      else if (t?.p) continue;   // programs are kept
       else if (t) this.gl.deleteTexture(t);
     }
   }

@@ -5,6 +5,7 @@ body {
   font: 14px/1.45 system-ui, sans-serif;
 }
 canvas { position: fixed; image-rendering: pixelated; }
+#view { touch-action: none; }
 
 #controls, #paint {
   position: fixed; z-index: 2; padding: 14px; overflow-y: auto; max-height: calc(100dvh - 24px);
