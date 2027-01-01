@@ -56,6 +56,33 @@ function makeMarks(painter, w, h) {
   return { picture: painter.fromBytes(wide, h, data), lines, dots, angles };
 }
 
+// The same marks with smooth edges, for looking at them enlarged. Each texel says
+// how far inside its mark it is, in pixels of the cell (SOFT to a pixel, 127.5 on
+// the edge).
+const SOFT = 60;
+function smoothMarks(painter, w, h, { lines, dots, angles }) {
+  const C = 24, R = Math.max(12, Math.min(64, Math.round((C * h) / w))), count = dots.length + lines.length * angles, data = new Uint8Array(C * count * R);
+  const draw = (index, n, cost) => {
+    if (!n) return;
+    const at = [];
+    for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) {
+      const x = ((i + 0.5) / C) * w, y = ((j + 0.5) / R) * h;
+      at.push({ o: j * C * count + index * C + i, c: cost(x - (w - 1) / 2, y - (h + 1) / 2), in: Math.min(x, w - 1 - x, y - 1, h - y) + 0.35 });
+    }
+    // as large a share of the cell as the small mark has
+    const c = at.filter((p) => p.in > 0).map((p) => p.c).sort((a, b) => a - b), edge = c[Math.min(c.length - 1, Math.round((n / (w * h)) * C * R))];
+    for (const p of at) data[p.o] = Math.max(0, Math.min(255, 127.5 + SOFT * Math.min(edge - p.c, p.in)));
+  };
+  dots.forEach((n, i) => draw(i, n, (x, y) => Math.hypot(x, y)));
+  lines.forEach((n, k) => {
+    for (let i = 0; i < angles; i++) {
+      const a = (i / angles) * Math.PI, c = Math.cos(a), s = Math.sin(a);
+      draw(dots.length + k * angles + i, n, (x, y) => Math.abs(y * c - x * s) + 0.13 * Math.abs(x * c + y * s));
+    }
+  });
+  return { texture: painter.fromBytes(C * count, R, data, { smooth: true }), C, R, count };
+}
+
 // Lookups that together give the exact average along n pixels: each sits between
 // two pixels and reads both at once, with a single one at the end if n is odd.
 const taps = (n) => Array.from({ length: Math.ceil(n / 2) }, (_, i) => (i * 2 + 1 < n ? [i * 2 + 1, 2 / n] : [n - 0.5, 1 / n]));
@@ -127,6 +154,36 @@ const drawShader = (w, h) => /* glsl */`
     outColor = vec4(on > 0.5 ? ink.rgb : texelFetch(tPaper, cell, 0).rgb, 1.0);
   }`;
 
+// For a picture seen enlarged: uFrom is where in it the canvas's lower left corner
+// is, and uPer how many of its pixels there are to one of the canvas's.
+const LENS = `
+  layout(location = 0) out vec4 outColor;
+  uniform vec2 uRes, uFrom;
+  uniform float uPer;
+  const vec3 ROUND = vec3(11.0, 13.0, 16.0) / 255.0;   // the page behind the picture`;
+const lensShader = (w, h, { C, R, count }) => /* glsl */`${LENS}
+  uniform sampler2D tInk, tPaper, tSmooth;
+  void main() {
+    vec2 p = uFrom + gl_FragCoord.xy * uPer;
+    if (p.x < 0.0 || p.y < 0.0 || p.x >= uRes.x || p.y >= uRes.y) { outColor = vec4(ROUND, 1.0); return; }
+    const vec2 SIZE = vec2(${w}.0, ${h}.0);
+    ivec2 cell = ivec2(p / SIZE);
+    vec2 in_ = p / SIZE - vec2(cell);
+    vec4 ink = texelFetch(tInk, cell, 0);
+    float index = floor(ink.a * 255.0 + 0.5);
+    in_ = clamp(in_, vec2(${(0.5 / C).toFixed(5)}, ${(0.5 / R).toFixed(5)}), vec2(${(1 - 0.5 / C).toFixed(5)}, ${(1 - 0.5 / R).toFixed(5)}));
+    float inside = (texture(tSmooth, vec2((index + in_.x) / ${count}.0, in_.y)).r * 255.0 - 127.5) / ${SOFT}.0;
+    outColor = vec4(mix(texelFetch(tPaper, cell, 0).rgb, ink.rgb, clamp(inside / uPer + 0.5, 0.0, 1.0)), 1.0);
+  }`;
+// the same without strokes
+const PLAIN = `${LENS}
+  uniform sampler2D tColor;
+  void main() {
+    vec2 uv = (uFrom + gl_FragCoord.xy * uPer) / uRes;
+    bool out_ = uv.x < 0.0 || uv.y < 0.0 || uv.x >= 1.0 || uv.y >= 1.0;
+    outColor = vec4(out_ ? ROUND : pow(textureLod(tColor, uv, 0.0).rgb, vec3(1.0 / 2.2)), 1.0);
+  }`;
+
 export class StrokeLayer {
   // cell: the size of a cell in pixels, [width, height]
   // contrast: how much brighter than the scene a mark may be
@@ -143,12 +200,23 @@ export class StrokeLayer {
     this.drawProgram = painter.program(drawShader(w, h));
   }
 
-  // scene: a target from painter.sceneTarget
-  render(scene) {
+  // scene: a target from painter.sceneTarget. lens: { from, per } to draw it enlarged
+  // (see LENS), or null. plain: without strokes.
+  render(scene, lens = null, plain = false) {
+    const { painter } = this;
+    if (plain && !lens) { painter.show(scene.textures[0]); return; }
     const [tColor, tDir] = scene.textures, [tInk, tPaper] = this.cells.textures, uOffset = this.offset;
-    this.painter.draw(this.cellProgram, this.cells, { ...this.look, uOffset, tColor, tDir });
+    if (!plain) painter.draw(this.cellProgram, this.cells, { ...this.look, uOffset, tColor, tDir });
+    if (lens) {
+      const { part } = painter, [w, h] = this.cell;
+      painter.part = null;   // that is about the picture, not the canvas
+      this.smooth ??= smoothMarks(painter, w, h, this.marks);
+      painter.draw(painter.program(plain ? PLAIN : lensShader(w, h, this.smooth)), null, { ...this.look, uFrom: lens.from, uPer: lens.per, tColor, tInk, tPaper, tSmooth: this.smooth.texture });
+      painter.part = part;
+      return;
+    }
     this.painter.draw(this.drawProgram, null, { uOffset, tInk, tPaper, tMarks: this.marks.picture });
   }
 
-  free() { this.painter.free(this.cells, this.marks.picture, this.cellProgram, this.drawProgram); }
+  free() { this.painter.free(this.cells, this.marks.picture, this.smooth?.texture, this.cellProgram, this.drawProgram); }
 }

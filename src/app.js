@@ -44,22 +44,26 @@ const cutOf = () => scene.cut || { x: 0, y: 0, w: scene.img.width, h: scene.img.
 // The picture's size in its own pixels. Each covers a whole number of screen
 // pixels, so strokes stay even on displays set to 125% and the like.
 function room() {
-  const ratio = devicePixelRatio || 1, each = Math.max(1, Math.round(ratio)) / ratio;
-  let w = innerWidth / each, h = innerHeight / each;
+  const ratio = devicePixelRatio || 1, base = Math.max(1, Math.round(ratio)) / ratio;
+  let each = base, w = innerWidth / each, h = innerHeight / each;
   // on a phone the editor takes the lower half, so all of the photo goes above it
   const above = editor.open && innerWidth <= 640;
   if (above) h *= 0.52;
   if (whole || above) {
     const cut = cutOf(), k = Math.min(w / cut.w, h / cut.h);
     w = cut.w * k; h = cut.h * k;
-  }
-  return { w: Math.max(48, Math.floor(w)), h: Math.max(48, Math.floor(h)), each, above };
+  } else { each *= lens; w /= lens; h /= lens; }
+  return { w: Math.max(48, Math.floor(w)), h: Math.max(48, Math.floor(h)), each, base, above };
 }
 
 // A photo that fills the screen can be dragged about. It is drawn
 // larger than the screen, and `pan` says how far the screen is into it, in CSS
 // pixels: { x, y, mostX, mostY, vx, vy }. null when it is not that large.
-let closer = 1;   // how far someone has zoomed in, from where the photo fills the screen
+// Zooming is of two kinds. `closer` draws the photo larger, in more strokes, and
+// 1 is where it fills the screen. `lens` only makes what is drawn look larger,
+// strokes and all.
+let closer = 1, lens = 1, zoomKind = 'lens';
+let zooming = null;   // while it lasts: { k, to }, how far the picture is stretched, and where the fingers or the mouse are
 let pan = null, centre = null;   // centre: what the middle of the screen shows, as shares of the photo
 // The controls lie over the bottom of a small screen, or its left when it is on
 // its side. Pictures are framed in what they leave clear, so a photo can go
@@ -98,7 +102,8 @@ function build(saving = false, hold = null) {
   } else {
     // an example's own zoom is for the photo as it came
     const zoom = scene.cut ? 1 : scene.settings.zoom ?? 1, [fx, fy] = scene.cut ? [0.5, 0.5] : scene.settings.focus || [0.5, 0.5];
-    scale = Math.max(w / cut.w, h / cut.h) * zoom * closer;   // picture pixels for each of the photo's
+    const w1 = Math.floor(innerWidth / screen.base), h1 = Math.floor(innerHeight / screen.base);   // the screen without the lens, which changes nothing of what is drawn
+    scale = Math.max(w1 / cut.w, h1 / cut.h) * zoom * closer;   // picture pixels for each of the photo's
     const W = cut.w * scale, H = cut.h * scale;
     const spare = (size, span, f, c) => between(c === undefined ? (size - span) * f : c * size - span / 2, 0, Math.max(0, size - span));
     // where the screen's corner is in the whole photo
@@ -108,13 +113,13 @@ function build(saving = false, hold = null) {
       // as much of the photo round that as is sensible. Movement is sized by the
       // picture's height, so a zoomed example only slides sideways.
       const near = closer > 1;   // then it is redrawn on reaching the end of what is drawn
-      let wide = Math.floor(Math.min(W, w * (near && !small.matches ? 2 : 4))), tall = zoom > 1 && closer === 1 ? h : Math.floor(Math.min(H, h * (near ? 2 : 4)));
+      let wide = Math.floor(Math.min(W, w1 * (near && !small.matches ? 2 : 4))), tall = zoom > 1 && closer === 1 ? h1 : Math.floor(Math.min(H, h1 * (near ? 2 : 4)));
       // nor more than a graphics chip should be asked to hold
-      const most = Math.max(1.5 * w * h, 1e7);
-      if (wide * tall > most) { if (tall > h) tall = Math.max(h, Math.floor(most / wide)); else wide = Math.max(w, Math.floor(most / tall)); }
-      if (!small.matches && closer === 1 && wide - w <= 8 && tall - h <= 8) { wide = w; tall = h; }
+      const most = Math.max(1.5 * w1 * h1, 1e7);
+      if (wide * tall > most) { if (tall > h1) tall = Math.max(h1, Math.floor(most / wide)); else wide = Math.max(w1, Math.floor(most / tall)); }
+      if (!small.matches && closer === 1 && lens === 1 && wide - w <= 8 && tall - h <= 8) { wide = w; tall = h; }
       x = between(left + w / 2 - wide / 2, 0, W - wide); y = between(top + h / 2 - tall / 2, 0, H - tall);
-      if (small.matches || closer !== 1 || wide > w || tall > h) pan = { x: (left - x) * each, y: (top - y) * each, mostX: (wide - w) * each, mostY: (tall - h) * each, vx: 0, vy: 0, from: [x, y], scale };
+      if (small.matches || closer !== 1 || lens !== 1 || wide > w || tall > h) pan = { x: (left - x) * each, y: (top - y) * each, mostX: (wide - w) * each, mostY: (tall - h) * each, vx: 0, vy: 0, from: [x, y], scale };
       if (pan?.mostX > 1) share[0] = pan.x / pan.mostX;
       if (pan?.mostY > 1) share[1] = pan.y / pan.mostY;
       w = wide; h = tall;
@@ -124,31 +129,53 @@ function build(saving = false, hold = null) {
   const crop = { x: cut.x + x / scale, y: cut.y + y / scale, w: w / scale, h: h / scale };
   const backdrop = makeBackdrop(painter, scene, w, h, crop), old = view;
   painter.resize(w, h);
-  Object.assign(canvas.style, { width: `${w * each}px`, height: `${h * each}px`, transform: '', cursor: pan ? 'grab' : '' });
-  $('tint').style.transform = '';
   cover = covered();
-  if (pan && hold) {
-    const { left, bottom } = cover, farX = pan.mostX + left, farY = pan.mostY + bottom;
-    if (farX > 1) share[0] = between(((hold.at[0] * cut.w * scale - x) * each - hold.to[0] + left) / farX, 0, 1);
-    if (farY > 1) share[1] = between(((hold.at[1] * cut.h * scale - y) * each - hold.to[1]) / farY, 0, 1);
-  }
   view = { w, h, each, scale, plain, screen, backdrop, layer: new StrokeLayer(painter, w, h, { cell }) };
-  slide();
-  if (pan && hold) rememberCentre();
+  show(hold);
   if (old) { old.layer.free(); old.backdrop.free(); }
   editor.draw();
+}
+
+// Puts the picture somewhere on the screen, at some size, in CSS pixels. Usually
+// the canvas is just as large as the picture. One seen enlarged is drawn on a
+// canvas that covers the screen instead, in its finest pixels, for smooth strokes.
+function place(left, top, width, height) {
+  view.at = { left, top, width, height };
+  const ratio = devicePixelRatio || 1, large = Boolean(zooming || (pan && lens > 1));
+  const on = large ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : view.at;
+  const [w, h] = large ? [Math.round(innerWidth * ratio), Math.round(innerHeight * ratio)] : [view.w, view.h];
+  if (canvas.width !== w || canvas.height !== h) painter.resize(w, h);
+  for (const k of ['left', 'top', 'width', 'height']) { canvas.style[k] = `${on[k]}px`; $('tint').style[k] = `${view.at[k]}px`; }
+  const per = view.w / (width * ratio);
+  view.lens = large ? { per, from: [-left * ratio * per, (top + height - innerHeight) * ratio * per] } : null;
+  painter.part = null;
+  if (!pan && !zooming) return;
+  // only what shows is drawn, and some way past the edges, which movement draws on
+  const more = (72 * width) / (view.w * view.screen.base);
+  painter.part = [(-left - more) / width, 1 - (innerHeight - top + more) / height, (innerWidth - left + more) / width, 1 - (-top - more) / height].map((v) => between(v, 0, 1));
+}
+// Gives the picture its size on screen, and its place.
+function show(hold = null) {
+  const { w, h, each, backdrop: { crop } } = view, cut = cutOf();
+  canvas.style.cursor = pan ? 'grab' : '';
+  if (pan && hold) {
+    const { left, bottom } = cover, farX = pan.mostX + left, farY = pan.mostY + bottom;
+    if (farX > 1) share[0] = between((((hold.at[0] * cut.w + cut.x - crop.x) / crop.w) * w * each - hold.to[0] + left) / farX, 0, 1);
+    if (farY > 1) share[1] = between((((hold.at[1] * cut.h + cut.y - crop.y) / crop.h) * h * each - hold.to[1]) / farY, 0, 1);
+  }
+  slide();
+  if (pan && hold) rememberCentre();
 }
 
 // Puts the picture where it belongs, or after a drag where that has `moved` it
 // to, and has only what shows drawn.
 function slide(moved = false) {
-  const ratio = devicePixelRatio || 1, even = (v) => `${Math.round(v * ratio) / ratio}px`;   // on whole pixels, or strokes blur
+  const ratio = devicePixelRatio || 1, even = (v) => Math.round(v * ratio) / ratio;   // on whole pixels, or strokes blur
   const { left, bottom } = cover;
-  painter.part = null;
+  const width = view.w * view.each, height = view.h * view.each;
   if (!pan) {
-    const w = view.w * view.each, h = view.h * view.each, high = innerHeight * (view.screen.above ? 0.52 : 1);
-    canvas.style.left = even(Math.max(0, Math.min(innerWidth - w, (innerWidth + left - w) / 2)));
-    canvas.style.top = even(Math.max(0, (high - bottom - h) / 2));
+    const high = innerHeight * (view.screen.above ? 0.52 : 1);
+    place(even(Math.max(0, Math.min(innerWidth - width, (innerWidth + left - width) / 2))), even(Math.max(0, (high - bottom - height) / 2)), width, height);
     return;
   }
   const farX = pan.mostX + left, farY = pan.mostY + bottom;
@@ -158,10 +185,7 @@ function slide(moved = false) {
   }
   // one that is narrower or lower than the space sits in the middle of it
   pan.x = (farX > 0 ? share[0] * farX : farX / 2) - left; pan.y = farY > 0 ? share[1] * farY : farY / 2;
-  // the material map lies over the picture
-  for (const el of [canvas, $('tint')]) { el.style.left = even(-pan.x); el.style.top = even(-pan.y); }
-  const W = pan.mostX + innerWidth, H = pan.mostY + innerHeight, MORE = 72;   // some way past the edges, which movement draws on
-  painter.part = [between((pan.x - MORE) / W, 0, 1), between(1 - (pan.y + innerHeight + MORE) / H, 0, 1), between((pan.x + innerWidth + MORE) / W, 0, 1), between(1 - (pan.y - MORE) / H, 0, 1)];
+  place(even(-pan.x), even(-pan.y), width, height);
 }
 // as it is with the controls away
 function rememberCentre() {
@@ -169,42 +193,55 @@ function rememberCentre() {
   centre = [(from[0] + share[0] * pan.mostX / each + screen.w / 2) / (cutOf().w * scale), (from[1] + share[1] * pan.mostY / each + screen.h / 2) / (cutOf().h * scale)];
 }
 // ---- zooming
-// While it lasts, the drawn picture is only stretched, which is instant. Then it
-// is drawn anew, so the strokes are always their proper size.
-let zooming = null, settled = 0;   // { k, x, y, to }: how far it is stretched and moved, and where the fingers or the mouse are
+// While it lasts, the drawn picture is only stretched, which is instant. With the
+// lens that is all there is to it. Otherwise it is then drawn anew.
+let settled = 0;
 function zoomLimits() {
-  const { screen } = view, cut = cutOf(), w = innerWidth / screen.each, h = innerHeight / screen.each, fill = Math.max(w / cut.w, h / cut.h);
+  const { screen } = view, cut = cutOf(), w = innerWidth / screen.base, h = innerHeight / screen.base, fill = Math.max(w / cut.w, h / cut.h);
   return { least: Math.min(w / cut.w, h / cut.h), most: Math.max(5 * fill, 1.5), fill: fill * (scene.cut ? 1 : scene.settings.zoom ?? 1) };
 }
 // by: how many times larger. to: the point to zoom at, which was at `from` before
 function zoomBy(by, to, from = to) {
   if (!view || recording || editor.open || cropper.open || ready) return;
-  const { least, most } = zoomLimits(), was = zooming || { k: 1, x: 0, y: 0 };
-  const k = between(was.k * by, least / view.scale, most / view.scale), L = parseFloat(canvas.style.left), T = parseFloat(canvas.style.top);
-  const x = to[0] - L - ((from[0] - L - was.x) / was.k) * k, y = to[1] - T - ((from[1] - T - was.y) / was.k) * k;
-  zooming = { k, x, y, to };
+  const { least, most } = zoomLimits(), was = zooming || { k: 1 };
+  const on = view.each / view.screen.base, top = zoomKind === 'lens' ? 8 / on : most / view.scale;   // on: the lens in use
+  const k = between(was.k * by, least / view.scale / on, Math.max(1, top)), { left, top: high, width, height } = view.at, by2 = k / was.k;
+  zooming = { k, to };
   if (pan) pan.vx = pan.vy = 0;
   if (!draggedOnce) { draggedOnce = true; say(''); }
-  for (const el of [canvas, $('tint')]) { el.style.transformOrigin = '0 0'; el.style.transform = `translate(${x}px, ${y}px) scale(${k})`; }
-  const W = view.w * view.each * k, H = view.h * view.each * k, MORE = 72 * k;
-  painter.part = [between((-L - x - MORE) / W, 0, 1), between(1 - (innerHeight - T - y + MORE) / H, 0, 1), between((innerWidth - L - x + MORE) / W, 0, 1), between(1 - (-T - y - MORE) / H, 0, 1)];
-  if (k < 0.55 || k > 1.9) settle();   // stretched too far to look right
+  place(to[0] - (from[0] - left) * by2, to[1] - (from[1] - high) * by2, width * by2, height * by2);
+  if (zoomKind === 'lens' ? on * k < 0.55 : k < 0.55 || k > 1.9) settle();   // stretched too far to look right
 }
 function settle() {
   clearTimeout(settled);
   if (!zooming) return;
-  const { k, x, y, to } = zooming, { crop } = view.backdrop, cut = cutOf(), { least, fill } = zoomLimits(), scale = view.scale * k;
-  const at = [(crop.x - cut.x + (to[0] - parseFloat(canvas.style.left) - x) / k / (view.w * view.each) * crop.w) / cut.w, (crop.y - cut.y + (to[1] - parseFloat(canvas.style.top) - y) / k / (view.h * view.each) * crop.h) / cut.h];
+  const { k, to } = zooming, { left, top, width, height } = view.at, { crop } = view.backdrop, cut = cutOf(), { least, fill } = zoomLimits(), on = view.each / view.screen.base;
+  const at = [(crop.x - cut.x + ((to[0] - left) / width) * crop.w) / cut.w, (crop.y - cut.y + ((to[1] - top) / height) * crop.h) / cut.h];
   zooming = null;
-  whole = scale <= least * 1.03;
-  closer = whole ? 1 : scale / fill;
+  const before = view.scale;
+  let scale = before;
+  lens = on;
+  if (zoomKind === 'lens') {
+    lens *= k;
+    if (lens < 1.04) { scale *= lens; lens = 1; }   // nothing left to make smaller but the photo
+  } else scale *= k;
+  whole = scale * lens <= least * 1.03;
+  if (whole) closer = lens = 1; else closer = scale / fill;
   if (Math.abs(closer - 1) < 0.02) closer = 1;
-  build(false, { at, to });
+  if (scale === before && !whole) magnify({ at, to }); else build(false, { at, to });
   showState();
+}
+// The same picture through a stronger or weaker lens: nothing is drawn anew.
+function magnify(hold) {
+  const { w, h, scale, screen, backdrop: { crop } } = view, cut = cutOf(), each = screen.base * lens;
+  Object.assign(view, { each, screen: { ...screen, each, w: innerWidth / each, h: innerHeight / each } });
+  pan = { x: 0, y: 0, mostX: w * each - innerWidth, mostY: h * each - innerHeight, vx: 0, vy: 0, from: [(crop.x - cut.x) * scale, (crop.y - cut.y) * scale], scale };
+  cover = covered();
+  show(hold);
 }
 // Dragged to the end of what is drawn, though the photo goes on: draw the next part.
 function further() {
-  if (!pan || zooming || closer <= 1) return;
+  if (!pan || zooming || (closer <= 1 && lens === 1)) return;
   const { crop } = view.backdrop, cut = cutOf(), { left, bottom } = cover;
   const more = [pan.mostX > 1 && ((share[0] < 0.01 && crop.x > cut.x + 1) || (share[0] > 0.99 && crop.x + crop.w < cut.x + cut.w - 1)), pan.mostY > 1 && ((share[1] < 0.01 && crop.y > cut.y + 1) || (share[1] > 0.99 && crop.y + crop.h < cut.y + cut.h - 1))];
   if (!more[0] && !more[1]) return;
@@ -246,7 +283,7 @@ async function open(settings) {
     whole = own && !small.matches;
     exposure = settings.exposure ?? bestExposure(scene.img);
     editor.forget();
-    closer = 1; zooming = null; fingers.clear(); held = null;
+    closer = lens = 1; zooming = null; fingers.clear(); held = null;
     centre = null; share = [...(settings.focus || [0.5, 0.5])];
     $('controls').classList.toggle('away', own);   // the examples matter less now
     build();
@@ -285,7 +322,7 @@ const cropper = makeCropper({
     hideControls(false);
     if (cut === undefined) { build(); return; }
     // show all of the crop, and not what would fill the screen
-    scene.cut = cut; whole = Boolean(cut) || whole; closer = 1; centre = null; share = [0.5, 0.5];
+    scene.cut = cut; whole = Boolean(cut) || whole; closer = lens = 1; centre = null; share = [0.5, 0.5];
     build(); showState();
   },
 });
@@ -293,7 +330,7 @@ $('crop-open').onclick = $('crop-too').onclick = () => { if (!view) return; sett
 
 function render(t) {
   view.backdrop.draw(t, { gust, exposure, grain: cell[0] });
-  if (strokes) view.layer.render(view.backdrop.scene); else painter.show(view.backdrop.scene.textures[0]);
+  view.layer.render(view.backdrop.scene, view.lens, !strokes);
 }
 
 // for the console: strokesPage.t = 0.25 freezes the loop there, null lets it run
@@ -332,7 +369,8 @@ function showState() {
   $('wideNow').value = cell[0]; $('tallNow').value = cell[1]; $('lightNow').value = $('light').value;
   $('windNow').value = $('wind').value;
   for (const b of steppers) { const v = cell[b.dataset.side === 'wide' ? 0 : 1] + Number(b.dataset.by); b.disabled = v < LEAST || v > MOST; }
-  $('fit').setAttribute('aria-pressed', whole); $('fill').setAttribute('aria-pressed', !whole && closer === 1);
+  $('fit').setAttribute('aria-pressed', whole); $('fill').setAttribute('aria-pressed', !whole && closer === 1 && lens === 1);
+  $('bigger').setAttribute('aria-pressed', zoomKind === 'lens'); $('more-strokes').setAttribute('aria-pressed', zoomKind !== 'lens');
   for (const b of $('length').children) b.setAttribute('aria-pressed', Number(b.dataset.value) === seconds);
   if (view) {
     const size = savedSize(), what = scene.cut ? 'Your crop' : 'The whole photo';
@@ -374,9 +412,10 @@ $('file').onchange = (e) => { openFile(e.target.files[0]); e.target.value = ''; 
 for (const b of steppers) b.onclick = () => { const by = Number(b.dataset.by); resizeStrokes(b.dataset.side === 'wide' ? [cell[0] + by, cell[1]] : [cell[0], cell[1] + by]); };
 $('light').oninput = (e) => { exposure = Number(e.target.value) / 100; showState(); };
 $('wind').oninput = showState;
-const setWhole = (v) => { if (!scene || (whole === v && closer === 1)) return; whole = v; closer = 1; build(); showState(); if (pan && !draggedOnce) say(hint()); };
+const setWhole = (v) => { if (!scene || (whole === v && closer === 1 && lens === 1)) return; whole = v; closer = lens = 1; build(); showState(); if (pan && !draggedOnce) say(hint()); };
 $('fit').onclick = () => setWhole(true);
 $('fill').onclick = () => setWhole(false);
+for (const [id, kind] of [['bigger', 'lens'], ['more-strokes', 'closer']]) $(id).onclick = () => { settle(); zoomKind = kind; showState(); };
 $('compare').onclick = () => { strokes = !strokes; showState(); };
 $('edit').onclick = edit;
 $('length').onclick = (e) => { if (e.target.dataset.value) { seconds = Number(e.target.dataset.value); showState(); } };

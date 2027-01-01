@@ -101,7 +101,7 @@ export function makeEditor(page) {
     if (!showing || !view) return;
     const { map, img } = page.scene(), { crop, w, h } = view.backdrop;
     tint.width = w; tint.height = h;
-    for (const k of ['width', 'height', 'left', 'top']) tint.style[k] = page.canvas.style[k];
+    for (const k of ['width', 'height', 'left', 'top']) tint.style[k] = `${view.at[k]}px`;
     const small = document.createElement('canvas');
     small.width = map.w; small.height = map.h;
     const sg = small.getContext('2d'), d = sg.createImageData(map.w, map.h);
