@@ -15,7 +15,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A waterfall split by a diagonal line: a photo on the left, glowing hatches on the right">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=56b9c30">
+<link rel="stylesheet" href="style.css?v=e767d32">
 <canvas id="view" role="img" aria-label="The photo, redrawn as moving hatches"></canvas>
 
 <section id="controls" aria-label="Controls">
@@ -60,14 +60,13 @@
     <button type="button" id="flow"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c3-4 5-4 7.5-1.5M14 15.5l-.7 3.2 3.2-.7L21 13.5 18.5 11zM3 11c3-4 5.5-4 9-1s5 2 7-1"/></svg>Edit flow</button>
   </div>
   <div id="save" class="drawer" hidden>
-    <div class="both"><button id="picture" type="button">Save image</button><button id="sharePicture" type="button" hidden>Share image</button></div>
     <div class="sliders">
-      <span id="lengthName">Video length</span>
+      <span id="lengthName">Save as</span>
       <div class="switch across" role="group" aria-labelledby="lengthName" id="length">
-        <button type="button" data-value="3">3 s</button><button type="button" data-value="6">6 s</button><button type="button" data-value="12">12 s</button>
+        <button type="button" data-value="0">Image</button><button type="button" data-value="3">3 s</button><button type="button" data-value="6">6 s</button><button type="button" data-value="12">12 s</button>
       </div>
     </div>
-    <div class="both"><button id="video" type="button">Save video</button><button id="shareVideo" type="button" hidden>Share video</button></div>
+    <div class="both"><button id="keep" type="button">Save video</button><button id="share" type="button" hidden>Share video</button></div>
     <p class="small" id="weight"></p>
   </div>
   <p class="small last"><button id="hide" type="button" class="link">Hide controls</button> <a href="https://github.com/MemeExpert/MemeExpert.github.io">Source code</a></p>
@@ -86,6 +85,6 @@
 </div>
 <div id="drop" hidden>Drop the photo to open it</div>
 <noscript>This page needs JavaScript to draw.</noscript>
-<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=56b9c30","./src/backdrop.js":"./src/backdrop.js?v=56b9c30","./src/blades.js":"./src/blades.js?v=56b9c30","./src/count.js":"./src/count.js?v=56b9c30","./src/direction.js":"./src/direction.js?v=56b9c30","./src/falling.js":"./src/falling.js?v=56b9c30","./src/flow.js":"./src/flow.js?v=56b9c30","./src/gl.js":"./src/gl.js?v=56b9c30","./src/glsl.js":"./src/glsl.js?v=56b9c30","./src/guess.js":"./src/guess.js?v=56b9c30","./src/map.js":"./src/map.js?v=56b9c30","./src/materials.js":"./src/materials.js?v=56b9c30","./src/motion.js":"./src/motion.js?v=56b9c30","./src/mp4.js":"./src/mp4.js?v=56b9c30","./src/paint.js":"./src/paint.js?v=56b9c30","./src/people.js":"./src/people.js?v=56b9c30","./src/recognise.js":"./src/recognise.js?v=56b9c30","./src/refine.js":"./src/refine.js?v=56b9c30","./src/scenes.js":"./src/scenes.js?v=56b9c30","./src/strokes.js":"./src/strokes.js?v=56b9c30","./src/video.js":"./src/video.js?v=56b9c30","./src/whitewater.js":"./src/whitewater.js?v=56b9c30"}}</script>
-<script type="module" src="src/app.js?v=56b9c30"></script>
+<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=e767d32","./src/backdrop.js":"./src/backdrop.js?v=e767d32","./src/blades.js":"./src/blades.js?v=e767d32","./src/count.js":"./src/count.js?v=e767d32","./src/direction.js":"./src/direction.js?v=e767d32","./src/falling.js":"./src/falling.js?v=e767d32","./src/flow.js":"./src/flow.js?v=e767d32","./src/gl.js":"./src/gl.js?v=e767d32","./src/glsl.js":"./src/glsl.js?v=e767d32","./src/guess.js":"./src/guess.js?v=e767d32","./src/map.js":"./src/map.js?v=e767d32","./src/materials.js":"./src/materials.js?v=e767d32","./src/motion.js":"./src/motion.js?v=e767d32","./src/mp4.js":"./src/mp4.js?v=e767d32","./src/paint.js":"./src/paint.js?v=e767d32","./src/people.js":"./src/people.js?v=e767d32","./src/recognise.js":"./src/recognise.js?v=e767d32","./src/refine.js":"./src/refine.js?v=e767d32","./src/scenes.js":"./src/scenes.js?v=e767d32","./src/strokes.js":"./src/strokes.js?v=e767d32","./src/video.js":"./src/video.js?v=e767d32","./src/whitewater.js":"./src/whitewater.js?v=e767d32"}}</script>
+<script type="module" src="src/app.js?v=e767d32"></script>
 </html>

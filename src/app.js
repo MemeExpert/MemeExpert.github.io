@@ -35,7 +35,7 @@ try { painter = new Painter(canvas); } catch (e) { say(e.message, true); throw e
 
 let scenes = [], scene = null, view = null, recording = null;
 let cell = readCell(query.get('cell')), strokes = true, gust = 1, exposure = 1, whole = false;
-let seconds = 6;
+let seconds = 6;   // how long a video to save; 0 is a still image
 
 // The picture's size in its own pixels. Each covers a whole number of screen
 // pixels, so strokes stay even on displays set to 125% and the like.
@@ -236,10 +236,11 @@ function showState() {
   for (const b of steppers) { const v = cell[b.dataset.side === 'wide' ? 0 : 1] + Number(b.dataset.by); b.disabled = v < LEAST || v > MOST; }
   $('fit').setAttribute('aria-pressed', whole); $('fill').setAttribute('aria-pressed', !whole);
   for (const b of $('length').children) b.setAttribute('aria-pressed', Number(b.dataset.value) === seconds);
-  if (view) $('weight').textContent = `About ${Math.max(1, Math.round(videoSize({ width: view.screen.w, height: view.screen.h }, seconds)))} MB.`;
+  if (view) $('weight').textContent = !seconds ? 'A still picture, without the movement.' : `About ${Math.max(1, Math.round(videoSize({ width: view.screen.w, height: view.screen.h }, seconds)))} MB.`;
   $('compare').setAttribute('aria-pressed', !strokes);
   const sharing = small.matches && canShare;
-  $('sharePicture').hidden = $('shareVideo').hidden = !sharing;
+  $('share').hidden = !sharing;
+  $('keep').textContent = seconds ? 'Save video' : 'Save image'; $('share').textContent = seconds ? 'Share video' : 'Share image';
   $('saving').textContent = sharing ? 'Save & share' : 'Save';
   for (const b of $('examples').children) b.setAttribute('aria-pressed', b.dataset.id === scene?.settings.id);
   if (small.matches && shownId !== scene?.settings.id) {
@@ -347,8 +348,6 @@ function takePicture(use) {
     if (apart) build();
   });
 }
-$('picture').onclick = () => takePicture(download);
-$('sharePicture').onclick = () => takePicture(shareFile);
 const fileName = (ending) => `${scene.settings.id}-hatchii.${ending}`;
 function download(blob, ending) {
   const url = URL.createObjectURL(blob);
@@ -402,11 +401,12 @@ async function makeVideo(use) {
   if (resized || apart) { resized = false; build(); }
   if (made) use(made.blob, made.type);
 }
-$('video').onclick = async () => {
+$('keep').onclick = async () => {
+  if (!seconds) { takePicture(download); return; }
   await makeVideo((blob, type) => { download(blob, type); say(`Saved a ${seconds} second video.`); });
-  $('video').focus();
+  $('keep').focus();
 };
-$('shareVideo').onclick = () => makeVideo(offer);
+$('share').onclick = () => { if (seconds) makeVideo(offer); else takePicture(shareFile); };
 
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { explain(false); if (ready) putAway(); }
