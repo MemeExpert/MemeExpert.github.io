@@ -245,6 +245,11 @@ function toggleTool(name) {
 }
 for (const b of tools) b.onclick = () => toggleTool(b.dataset.tool);
 $('saving').onclick = () => { toggleTool('save'); if (opened) $('save').scrollIntoView({ block: 'nearest' }); };
+$('back').onclick = () => {
+  const from = opened === 'save' ? $('saving') : document.querySelector(`#tools [data-tool="${opened}"]`);
+  toggleTool(opened);
+  from.focus({ preventScroll: true });
+};
 $('flow').onclick = edit;
 $('more').onclick = () => { $('controls').classList.remove('away'); $('examples').firstElementChild?.focus(); };
 // dragging the photo about on a small screen
