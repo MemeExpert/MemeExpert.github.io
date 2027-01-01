@@ -53,8 +53,17 @@ function room() {
 
 // On a small screen a photo that fills it can be dragged about. It is drawn
 // larger than the screen, and `pan` says how far the screen is into it, in CSS
-// pixels: { x, y, mostX, mostY, vx, vy }. null when there is nothing to drag.
+// pixels: { x, y, mostX, mostY, vx, vy }. null when it is not that large.
 let pan = null, centre = null;   // centre: what the middle of the screen shows, as shares of the photo
+// The controls lie over the bottom of a small screen, or its left when it is on
+// its side. Pictures are framed in what they leave clear, so a photo can go
+// further up than its own end, by as much as they cover.
+let cover = { left: 0, bottom: 0 }, share = [0.5, 0.5];   // share: how far it has been dragged, of how far it can be
+function covered() {   // 14: the controls' round corners, which the picture goes behind
+  const box = $('controls');
+  if (!small.matches || box.hidden || editor.open) return { left: 0, bottom: 0 };
+  return innerWidth > 640 ? { left: box.offsetWidth, bottom: 0 } : { left: 0, bottom: box.offsetHeight - 14 };
+}
 const between = (v, least, most) => Math.min(most, Math.max(least, v));
 
 // framed: only what the screen shows, for saving
@@ -75,7 +84,9 @@ function build(framed = false) {
       // picture's height, so a zoomed example only slides sideways.
       const wide = Math.floor(Math.min(iw * scale, w * 4)), tall = (settings.zoom ?? 1) > 1 ? h : Math.floor(Math.min(ih * scale, h * 4));
       x = between(left + w / 2 - wide / 2, 0, iw * scale - wide); y = between(top + h / 2 - tall / 2, 0, ih * scale - tall);
-      if (wide - w > 8 || tall - h > 8) pan = { x: (left - x) * each, y: (top - y) * each, mostX: (wide - w) * each, mostY: (tall - h) * each, vx: 0, vy: 0, from: [x, y], scale };
+      pan = { x: (left - x) * each, y: (top - y) * each, mostX: (wide - w) * each, mostY: (tall - h) * each, vx: 0, vy: 0, from: [x, y], scale };
+      if (pan.mostX > 1) share[0] = pan.x / pan.mostX;
+      if (pan.mostY > 1) share[1] = pan.y / pan.mostY;
       w = wide; h = tall;
     }
     settings.zoom = scale * Math.min(iw / w, ih / h);
@@ -83,26 +94,48 @@ function build(framed = false) {
   }
   const backdrop = makeBackdrop(painter, { ...scene, settings }, w, h), old = view;
   painter.resize(w, h);
-  Object.assign(canvas.style, { width: `${w * each}px`, height: `${h * each}px`, left: `${Math.max(0, (innerWidth - w * each) / 2)}px`, top: `${Math.max(0, (innerHeight * (above ? 0.52 : 1) - h * each) / 2)}px`, touchAction: pan ? 'none' : '' });
-  slide();
+  Object.assign(canvas.style, { width: `${w * each}px`, height: `${h * each}px`, touchAction: pan ? 'none' : '' });
+  cover = covered();
   view = { w, h, each, screen, backdrop, layer: new StrokeLayer(painter, w, h, { cell }) };
+  slide();
   if (old) { old.layer.free(); old.backdrop.free(); }
   editor.draw();
 }
 
-// Puts the picture where it has been dragged to, and has only what shows drawn.
-function slide() {
+// Puts the picture where it belongs, or after a drag where that has `moved` it
+// to, and has only what shows drawn.
+function slide(moved = false) {
+  const ratio = devicePixelRatio || 1, even = (v) => `${Math.round(v * ratio) / ratio}px`;   // on whole pixels, or strokes blur
+  const { left, bottom } = cover;
   painter.part = null;
-  if (!pan) return;
-  pan.x = between(pan.x, 0, pan.mostX); pan.y = between(pan.y, 0, pan.mostY);
-  const ratio = devicePixelRatio || 1, even = (v) => `${-Math.round(v * ratio) / ratio}px`;   // on whole pixels, or strokes blur
-  canvas.style.left = even(pan.x); canvas.style.top = even(pan.y);
+  if (!pan) {
+    const w = view.w * view.each, h = view.h * view.each, high = innerHeight * (view.screen.above ? 0.52 : 1);
+    canvas.style.left = even(Math.max(0, Math.min(innerWidth - w, (innerWidth + left - w) / 2)));
+    canvas.style.top = even(Math.max(0, (high - bottom - h) / 2));
+    return;
+  }
+  const farX = pan.mostX + left, farY = pan.mostY + bottom;
+  if (moved) {
+    if (farX > 1) share[0] = between((pan.x + left) / farX, 0, 1);
+    if (farY > 1) share[1] = between(pan.y / farY, 0, 1);
+  }
+  pan.x = share[0] * farX - left; pan.y = share[1] * farY;
+  canvas.style.left = even(-pan.x); canvas.style.top = even(-pan.y);
   const W = pan.mostX + innerWidth, H = pan.mostY + innerHeight, MORE = 72;   // some way past the edges, which movement draws on
   painter.part = [between((pan.x - MORE) / W, 0, 1), between(1 - (pan.y + innerHeight + MORE) / H, 0, 1), between((pan.x + innerWidth + MORE) / W, 0, 1), between(1 - (pan.y - MORE) / H, 0, 1)];
 }
+// as it is with the controls away, which is also what gets saved
 function rememberCentre() {
   const { each, screen } = view, { from, scale } = pan;
-  centre = [(from[0] + pan.x / each + screen.w / 2) / (scene.img.width * scale), (from[1] + pan.y / each + screen.h / 2) / (scene.img.height * scale)];
+  centre = [(from[0] + share[0] * pan.mostX / each + screen.w / 2) / (scene.img.width * scale), (from[1] + share[1] * pan.mostY / each + screen.h / 2) / (scene.img.height * scale)];
+}
+// when the controls open, close or change height, the picture follows
+function follow() {
+  const to = covered(), dx = to.left - cover.left, dy = to.bottom - cover.bottom;
+  if (!dx && !dy) return;
+  const near = Math.abs(dx) + Math.abs(dy) < 1;
+  cover = near ? to : { left: cover.left + dx * 0.2, bottom: cover.bottom + dy * 0.2 };
+  slide();
 }
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
@@ -120,7 +153,7 @@ async function open(settings) {
     whole = Boolean(settings.url);
     exposure = settings.exposure ?? bestExposure(scene.img);
     editor.forget();
-    centre = null;
+    centre = null; share = [...(settings.focus || [0.5, 0.5])];
     $('controls').classList.toggle('away', whole);   // the examples matter less now
     build();
     showState();
@@ -168,8 +201,9 @@ function frame() {
     pan.x += pan.vx; pan.y += pan.vy;
     pan.vx *= 0.9; pan.vy *= 0.9;
     if (Math.hypot(pan.vx, pan.vy) < 0.2) pan.vx = pan.vy = 0;
-    slide(); rememberCentre();
+    slide(true); rememberCentre();
   }
+  if (view && !recording) follow();
   if (view && !recording) render(now());
   requestAnimationFrame(frame);
 }
@@ -271,7 +305,7 @@ canvas.addEventListener('pointermove', (e) => {
   pan.x -= dx; pan.y -= dy;
   pan.vx = between(-dx / frames, -35, 35); pan.vy = between(-dy / frames, -35, 35);
   Object.assign(held, { x: e.clientX, y: e.clientY, at: e.timeStamp });
-  slide(); rememberCentre();
+  slide(true); rememberCentre();
 });
 const letGo = (e) => {
   if (e.pointerId !== held?.id) return;
